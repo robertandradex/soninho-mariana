@@ -1,0 +1,186 @@
+﻿import { useState, useEffect, useRef, useCallback } from 'react'
+import type { EventoTimeline } from '../types'
+import { lerConfig } from './useConfiguracoes'
+
+export type PermissaoNotif = 'default' | 'granted' | 'denied' | 'unsupported'
+
+interface EventoAgendaNotif {
+  id: string
+  titulo: string
+  tipo: string
+  data_hora: string  // ISO string
+}
+
+interface UseNotificacoesResult {
+  permissao: PermissaoNotif
+  pedirPermissao: () => Promise<void>
+  agendarSoneca: (timeline: EventoTimeline[], nomeBebe: string) => void
+  agendarCompromissos: (eventos: EventoAgendaNotif[]) => void
+  cancelar: () => void
+}
+
+/**
+ * Gerencia permissão de notificação do browser e agenda avisos
+ * 10 minutos antes de cada soneca prevista.
+ *
+ * Usa `ServiceWorkerRegistration.showNotification()` quando disponível
+ * (funciona com app minimizado no Android/iOS PWA).
+ * Fallback: `new Notification()` (só no foreground).
+ */
+export function useNotificacoes(): UseNotificacoesResult {
+  const [permissao, setPermissao] = useState<PermissaoNotif>(() => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported'
+    return Notification.permission as PermissaoNotif
+  })
+
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([])
+
+  // Limpa todos os timers pendentes
+  const cancelar = useCallback(() => {
+    timersRef.current.forEach(clearTimeout)
+    timersRef.current = []
+  }, [])
+
+  // Cancela ao desmontar
+  useEffect(() => cancelar, [cancelar])
+
+  const pedirPermissao = useCallback(async () => {
+    if (!('Notification' in window)) return
+    const perm = await Notification.requestPermission()
+    setPermissao(perm as PermissaoNotif)
+  }, [])
+
+  /**
+   * Recebe a timeline do motor-sono e agenda notificações
+   * para 10 min antes de cada soneca das próximas 4h.
+   */
+  const agendarSoneca = useCallback((timeline: EventoTimeline[], nomeBebe: string) => {
+    cancelar()
+    if (Notification.permission !== 'granted') return
+
+    const cfg = lerConfig().notificacoes
+    if (!cfg.sonecaAtivo && !cfg.dormirAtivo) return
+
+    const sonecas = timeline.filter(
+      (e): e is Extract<EventoTimeline, { evento: 'soneca' }> => e.evento === 'soneca'
+    )
+
+    for (const soneca of sonecas) {
+      const [h, m] = soneca.horaInicioPrevista.split(':').map(Number)
+      const horaSoneca = new Date()
+      horaSoneca.setHours(h, m, 0, 0)
+
+      const msAvisoPre   = horaSoneca.getTime() - Date.now() - cfg.sonecaMinAntes * 60_000
+      const msAvisoExato = horaSoneca.getTime() - Date.now()
+
+      if (cfg.sonecaAtivo && msAvisoPre > 0 && msAvisoPre < 4 * 3600_000) {
+        const t = setTimeout(() => mostrarNotificacao(
+          `🌙 ${nomeBebe} vai dormir em ${cfg.sonecaMinAntes} min`,
+          `Soneca das ${soneca.horaInicioPrevista} (~${soneca.duracaoPrevistaMin}min). Prepare o ambiente!`,
+          'soneca-pre'
+        ), msAvisoPre)
+        timersRef.current.push(t)
+      }
+
+      if (cfg.sonecaAtivo && msAvisoExato > 0 && msAvisoExato < 4 * 3600_000) {
+        const t = setTimeout(() => mostrarNotificacao(
+          `🌙 Hora de ${nomeBebe} dormir!`,
+          `Soneca das ${soneca.horaInicioPrevista} — boa hora para começar a rotina de sono.`,
+          'soneca-hora'
+        ), msAvisoExato)
+        timersRef.current.push(t)
+      }
+    }
+
+    const dormir = timeline.find(
+      (e): e is Extract<EventoTimeline, { evento: 'hora_de_dormir_prevista' }> =>
+        e.evento === 'hora_de_dormir_prevista'
+    )
+    if (dormir && cfg.dormirAtivo) {
+      const [h, m] = dormir.hora.split(':').map(Number)
+      const horaDormir = new Date()
+      horaDormir.setHours(h, m, 0, 0)
+      const ms = horaDormir.getTime() - Date.now() - cfg.dormirMinAntes * 60_000
+      if (ms > 0 && ms < 8 * 3600_000) {
+        const t = setTimeout(() => mostrarNotificacao(
+          `🌛 Hora de dormir em ${cfg.dormirMinAntes} min`,
+          `Comece a rotina noturna de ${nomeBebe}: banho, luz baixa, silêncio.`,
+          'dormir-noite'
+        ), ms)
+        timersRef.current.push(t)
+      }
+    }
+  }, [cancelar])
+
+  /**
+   * Agenda notificações para compromissos da agenda:
+   * - 30 min antes: aviso de preparação
+   * - Na hora exata: aviso de início
+   * Janela: próximas 24h
+   */
+  const agendarCompromissos = useCallback((eventos: EventoAgendaNotif[]) => {
+    const cfg = lerConfig().notificacoes
+    if (Notification.permission !== 'granted' || !cfg.compromissoAtivo) return
+
+    const TIPO_EMOJI: Record<string, string> = { consulta: '🩺', exame: '🔬', outro: '📌' }
+
+    for (const ev of eventos) {
+      const horaEvento = new Date(ev.data_hora).getTime()
+      const agora      = Date.now()
+      const emoji      = TIPO_EMOJI[ev.tipo] ?? '📅'
+      const tag        = `agenda-${ev.id}`
+
+      // X min antes (conforme config)
+      const ms30 = horaEvento - agora - cfg.compromissoMinAntes * 60_000
+      if (ms30 > 0 && ms30 < 24 * 3600_000) {
+        const t = setTimeout(() => mostrarNotificacao(
+          `${emoji} ${ev.titulo} em ${cfg.compromissoMinAntes} min`,
+          `Prepare-se para o compromisso das ${new Date(ev.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`,
+          `${tag}-pre`
+        ), ms30)
+        timersRef.current.push(t)
+      }
+
+      // Na hora exata
+      const msExato = horaEvento - agora
+      if (msExato > 0 && msExato < 24 * 3600_000) {
+        const t = setTimeout(() => mostrarNotificacao(
+          `${emoji} Agora: ${ev.titulo}`,
+          `Hora do compromisso!`,
+          `${tag}-hora`
+        ), msExato)
+        timersRef.current.push(t)
+      }
+    }
+  }, [])
+
+  return { permissao, pedirPermissao, agendarSoneca, agendarCompromissos, cancelar }
+}
+
+// ── Helper: mostra notificação via SW (background) ou Notification API ──
+async function mostrarNotificacao(titulo: string, body: string, tag: string) {
+  const opcoes = {
+    body,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag,
+    requireInteraction: false,
+    silent: false,
+    vibrate: [200, 100, 200],
+  }
+
+  try {
+    // Preferência: SW (funciona com app minimizado no PWA)
+    const reg = await navigator.serviceWorker?.ready
+    if (reg?.showNotification) {
+      await reg.showNotification(titulo, opcoes)
+      return
+    }
+  } catch { /* Fallback abaixo */ }
+
+  // Fallback: Notification API padrão (só foreground)
+  if (Notification.permission === 'granted') {
+    new Notification(titulo, opcoes)
+  }
+}
+
