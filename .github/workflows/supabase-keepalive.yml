@@ -1,0 +1,37 @@
+name: Supabase Keepalive Ping
+
+on:
+  schedule:
+    # Roda 2 vezes por dia: às 06:00 e às 18:00 UTC (03:00 e 15:00 BRT)
+    - cron: '0 6,18 * * *'
+  workflow_dispatch: # Permite disparar manualmente na aba Actions do GitHub
+
+jobs:
+  keepalive:
+    name: Ping Supabase Database & API
+    runs-on: ubuntu-latest
+    steps:
+      - name: 1. Movimentação no Banco (Upsert na tabela keepalive)
+        run: |
+          curl -s -f -X POST 'https://whgcmcvnnvykrgzcmlcj.supabase.co/rest/v1/keepalive' \
+            -H 'apikey: sb_publishable_hAdGM8HQqrFfUCtXnzViig_hNVowIU8' \
+            -H 'Authorization: Bearer sb_publishable_hAdGM8HQqrFfUCtXnzViig_hNVowIU8' \
+            -H 'Content-Type: application/json' \
+            -H 'Prefer: resolution=merge-duplicates' \
+            -d '{"id":"heartbeat","ultimo_ping":"now()"}' || echo "Aviso: Tabela keepalive ainda não criada ou erro de escrita"
+
+      - name: 2. Leitura no Banco (Verificação da tabela vacinas_referencia)
+        run: |
+          curl -s -f 'https://whgcmcvnnvykrgzcmlcj.supabase.co/rest/v1/vacinas_referencia?select=id&limit=1' \
+            -H 'apikey: sb_publishable_hAdGM8HQqrFfUCtXnzViig_hNVowIU8' \
+            -H 'Authorization: Bearer sb_publishable_hAdGM8HQqrFfUCtXnzViig_hNVowIU8'
+          echo "Leitura realizada com sucesso."
+
+      - name: 3. Chamada da Edge Function push-notifications
+        run: |
+          curl -s -f -X POST 'https://whgcmcvnnvykrgzcmlcj.supabase.co/functions/v1/push-notifications' \
+            -H 'apikey: sb_publishable_hAdGM8HQqrFfUCtXnzViig_hNVowIU8' \
+            -H 'Authorization: Bearer sb_publishable_hAdGM8HQqrFfUCtXnzViig_hNVowIU8' \
+            -H 'Content-Type: application/json' \
+            -d '{}'
+          echo "Edge Function executada com sucesso."
