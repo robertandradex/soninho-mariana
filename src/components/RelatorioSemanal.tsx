@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
@@ -152,8 +152,19 @@ export default function RelatorioSemanal() {
         return d.toDateString() === diaStr
       })
 
-      let sonoMin = 0, sonoNoiteMin = 0, nSonecas = 0, melhorStretch = 0
+      // Remove duplicados aproximados por minuto
+      const vistos = new Set<string>()
+      const sonosUnicos: SleepRecord[] = []
       for (const s of sonosHoje) {
+        const chave = `${s.inicio.slice(0, 16)}_${s.fim!.slice(0, 16)}`
+        if (!vistos.has(chave)) {
+          vistos.add(chave)
+          sonosUnicos.push(s)
+        }
+      }
+
+      let sonoMin = 0, sonoNoiteMin = 0, nSonecas = 0, melhorStretch = 0
+      for (const s of sonosUnicos) {
         const dur = Math.round(
           (new Date(s.fim!).getTime() - new Date(s.inicio).getTime()) / 60_000
         )

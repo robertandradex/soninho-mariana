@@ -181,6 +181,7 @@ export function BebeProvider({ children }: { children: ReactNode }) {
           inicio_vigilia: sonoAtual.inicio,  // início da vigília anterior
           fim_vigilia: agora,                 // fim = agora (bebê acordou)
           tipo: sonoAtual.tipo,
+          gravar_sono: false,
         },
       })
     } catch (err) {

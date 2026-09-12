@@ -73,8 +73,13 @@ export default function PadroesSono() {
       }
     }
 
+    const vistos = new Set<string>()
     for (const r of (data ?? []) as RegistroSono[]) {
       if (!r.fim) continue
+      const chave = `${r.inicio?.slice(0, 16)}_${r.fim?.slice(0, 16)}`
+      if (vistos.has(chave)) continue
+      vistos.add(chave)
+
       const duracaoMin = Math.round((new Date(r.fim).getTime() - new Date(r.inicio).getTime()) / 60000)
       const diaKey = new Date(r.inicio).toLocaleDateString('sv-SE')
       if (!mapa[diaKey]) continue

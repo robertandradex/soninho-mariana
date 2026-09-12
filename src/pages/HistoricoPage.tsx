@@ -54,7 +54,19 @@ export default function HistoricoPage() {
     const { data } = await supabase.from('sono').select('*')
       .eq('bebe_id', bebeAtivo.id).not('fim', 'is', null)
       .order('inicio', { ascending: false }).limit(50)
-    setRegistrosSono(data ?? [])
+
+    // Remove qualquer registro duplicado (mesmo minuto de início e fim)
+    const vistos = new Set<string>()
+    const unicos: RegistroSono[] = []
+    for (const item of (data ?? [])) {
+      const chave = `${item.inicio?.slice(0, 16)}_${item.fim?.slice(0, 16)}`
+      if (!vistos.has(chave)) {
+        vistos.add(chave)
+        unicos.push(item)
+      }
+    }
+
+    setRegistrosSono(unicos)
     setLoading(false)
   }, [bebeAtivo])
 
@@ -87,9 +99,10 @@ export default function HistoricoPage() {
 
   useRealtimeSync({
     bebeId: bebeAtivo?.id,
-    tabelas: ['amamentacao', 'fraldas', 'ordenha'],
+    tabelas: ['sono', 'amamentacao', 'fraldas', 'ordenha'],
     userId: user?.id,
     onChange: () => {
+      if (aba === 'sono')        buscarSono()
       if (aba === 'alimentacao') buscarAlimentacao()
       if (aba === 'fralda')      buscarFralda()
       if (aba === 'ordenha')     buscarOrdenha()
