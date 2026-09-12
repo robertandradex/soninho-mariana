@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
@@ -238,7 +238,8 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
             <p>{sucesso}</p>
           </div>
         ) : (
-          <div className="modal-form">
+          <>
+            <div className="modal-form">
 
             {/* ============ ALIMENTAÇÃO ============ */}
             {(config.modo === 'criar'
@@ -478,6 +479,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                 />
               </>
             )}
+            </div>
 
             {/* ---- Botões de ação ---- */}
             <div className="modal-acoes">
@@ -506,8 +508,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                 {loading ? <span className="auth-spinner" /> : config.modo === 'editar' ? 'Salvar alterações' : 'Registrar'}
               </button>
             </div>
-
-          </div>
+          </>
         )}
       </motion.div>
     </motion.div>

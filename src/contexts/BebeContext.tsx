@@ -103,11 +103,13 @@ export function BebeProvider({ children }: { children: ReactNode }) {
           event: '*',
           schema: 'public',
           table: 'sono',
-          filter: `bebe_id=eq.${bebeAtivo.id}`,
         },
-        () => {
-          carregarSonoAtual(bebeAtivo.id)
-          setPrevisaoVersion((v) => v + 1)
+        (payload) => {
+          const bId = (payload.new as any)?.bebe_id ?? (payload.old as any)?.bebe_id
+          if (!bId || bId === bebeAtivo.id) {
+            carregarSonoAtual(bebeAtivo.id)
+            setPrevisaoVersion((v) => v + 1)
+          }
         },
       )
       .on(
@@ -116,13 +118,12 @@ export function BebeProvider({ children }: { children: ReactNode }) {
           event: 'UPDATE',
           schema: 'public',
           table: 'bebes',
-          filter: `id=eq.${bebeAtivo.id}`,
         },
         (payload) => {
           const novo = payload.new as Bebe
-          if (novo) {
+          if (novo && novo.id === bebeAtivo.id) {
             setBebes((prev) => prev.map((b) => (b.id === novo.id ? novo : b)))
-            setBebeAtivo((atual) => (atual?.id === novo.id ? novo : atual))
+            setBebeAtivo(novo)
           }
         },
       )
@@ -135,16 +136,53 @@ export function BebeProvider({ children }: { children: ReactNode }) {
     }
   }, [bebeAtivo, carregarSonoAtual])
 
+  // Sincronização ao voltar do background (iOS/Android) + Polling leve de segurança a cada 8s
+  useEffect(() => {
+    if (!bebeAtivo) return
+
+    const sincronizar = () => {
+      if (document.visibilityState === 'visible') {
+        carregarSonoAtual(bebeAtivo.id)
+        setPrevisaoVersion((v) => v + 1)
+        recarregarBebe()
+      }
+    }
+
+    document.addEventListener('visibilitychange', sincronizar)
+    window.addEventListener('focus', sincronizar)
+
+    // Polling a cada 8 segundos para garantir sync mesmo se o WebSocket do celular oscilar
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        carregarSonoAtual(bebeAtivo.id)
+      }
+    }, 8_000)
+
+    return () => {
+      document.removeEventListener('visibilitychange', sincronizar)
+      window.removeEventListener('focus', sincronizar)
+      clearInterval(interval)
+    }
+  }, [bebeAtivo, carregarSonoAtual, recarregarBebe])
+
   // -----------------------------------------------------------------------
-  // AÇÃO: bebê dormiu — abre um novo registro de sono (fim = null)
+  // AÇÃO: bebê dormiu — fecha qualquer sono anterior e abre novo registro
   // -----------------------------------------------------------------------
   const registrarDormiu = useCallback(async () => {
     if (!bebeAtivo || !user) return
-    if (sonoAtual) return // já tem um sono aberto
+
+    const agora = new Date().toISOString()
+
+    // Garante que não fique nenhum sono anterior aberto para este bebê
+    await supabase
+      .from('sono')
+      .update({ fim: agora })
+      .eq('bebe_id', bebeAtivo.id)
+      .is('fim', null)
 
     await supabase.from('sono').insert({
       bebe_id: bebeAtivo.id,
-      inicio: new Date().toISOString(),
+      inicio: agora,
       fim: null,
       tipo: 'soneca',
       registrado_por: user.id,
@@ -153,45 +191,48 @@ export function BebeProvider({ children }: { children: ReactNode }) {
     // Recarrega para atualizar sonoAtual
     await carregarSonoAtual(bebeAtivo.id)
     setPrevisaoVersion((v) => v + 1)
-  }, [bebeAtivo, user, sonoAtual, carregarSonoAtual])
+  }, [bebeAtivo, user, carregarSonoAtual])
 
   // -----------------------------------------------------------------------
-  // AÇÃO: bebê acordou — fecha o registro aberto e chama motor-sono registrar
+  // AÇÃO: bebê acordou — fecha TODOS os registros abertos deste bebê
   // -----------------------------------------------------------------------
   const registrarAcordou = useCallback(async () => {
-    if (!bebeAtivo || !user || !sonoAtual) return
+    if (!bebeAtivo || !user) return
 
     const agora = new Date().toISOString()
+    const inicioSono = sonoAtual?.inicio ?? agora
+    const tipoSono = sonoAtual?.tipo ?? 'soneca'
 
-    // 1. Fecha o registro de sono na tabela
+    // 1. Fecha com segurança TODOS os registros abertos deste bebê no banco
     await supabase
       .from('sono')
       .update({ fim: agora })
-      .eq('id', sonoAtual.id)
+      .eq('bebe_id', bebeAtivo.id)
+      .is('fim', null)
 
-    // 2. Chama a Edge Function pra atualizar o aprendizado (EMA)
-    //    Nota: inicio_vigilia = fim do sono (agora o bebê está acordado)
-    //    A próxima ação (registrarDormiu) marcará o início do próximo sono
-    //    Por isso passamos a janela de vigília quando o SONO termina
+    // Atualiza estado local imediatamente
+    setSonoAtual(null)
+    setPrevisaoVersion((v) => v + 1)
+
+    // 2. Chama a Edge Function pra atualizar o aprendizado (EMA) sem duplicar registro
     try {
       await supabase.functions.invoke('motor-sono', {
         body: {
           acao: 'registrar',
           bebe_id: bebeAtivo.id,
-          inicio_vigilia: sonoAtual.inicio,  // início da vigília anterior
-          fim_vigilia: agora,                 // fim = agora (bebê acordou)
-          tipo: sonoAtual.tipo,
+          inicio_vigilia: inicioSono,
+          fim_vigilia: agora,
+          tipo: tipoSono,
           gravar_sono: false,
         },
       })
     } catch (err) {
-      // Não bloqueia a UI se o motor falhar — o sono já foi gravado
       console.warn('motor-sono registrar falhou:', err)
     }
 
-    setSonoAtual(null)
-    setPrevisaoVersion((v) => v + 1)
-  }, [bebeAtivo, user, sonoAtual])
+    // Recarrega confirmação do banco
+    await carregarSonoAtual(bebeAtivo.id)
+  }, [bebeAtivo, user, sonoAtual, carregarSonoAtual])
 
   const selecionarBebe = useCallback((id: string) => {
     const found = bebes.find((b) => b.id === id)
