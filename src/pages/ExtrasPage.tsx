@@ -1,10 +1,11 @@
-﻿import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 import BottomNav from '../components/BottomNav'
 import { useNotificacoes } from '../hooks/useNotificacoes'
+import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import { Plus, Trash2, Check, Calendar, Bell, X, ChevronDown } from 'lucide-react'
 
 type Aba = 'agenda' | 'vacinas' | 'lembretes'
@@ -113,6 +114,13 @@ function AgendaTab() {
   }, [bebeAtivo, agendarCompromissos])
 
   useEffect(() => { buscar() }, [buscar])
+
+  useRealtimeSync({
+    bebeId: bebeAtivo?.id,
+    tabelas: ['agenda'],
+    userId: user?.id,
+    onChange: buscar,
+  })
 
   const salvar = async () => {
     if (!bebeAtivo || !user || !titulo.trim()) return
@@ -252,6 +260,13 @@ function VacinasTab() {
 
   useEffect(() => { buscar() }, [buscar])
 
+  useRealtimeSync({
+    bebeId: bebeAtivo?.id,
+    tabelas: ['vacinas_registradas'],
+    userId: user?.id,
+    onChange: buscar,
+  })
+
   const toggleVacina = async (ref: VacinaRef) => {
     if (!bebeAtivo || !user) return
     const reg = regs.find(r => r.vacina_ref_id === ref.id)
@@ -357,6 +372,13 @@ function LembretesTab() {
   }, [bebeAtivo])
 
   useEffect(() => { buscar() }, [buscar])
+
+  useRealtimeSync({
+    bebeId: bebeAtivo?.id,
+    tabelas: ['lembretes'],
+    userId: user?.id,
+    onChange: buscar,
+  })
 
   const salvar = async () => {
     if (!bebeAtivo || !user || !titulo.trim()) return

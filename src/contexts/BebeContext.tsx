@@ -91,12 +91,12 @@ export function BebeProvider({ children }: { children: ReactNode }) {
     carregarSonoAtual(bebeAtivo.id)
   }, [bebeAtivo, carregarSonoAtual])
 
-  // Realtime: escuta inserções/atualizações na tabela sono do bebê ativo
+  // Realtime: escuta mudanças no sono e nos dados do bebê ativo (peso, altura, etc.)
   useEffect(() => {
     if (!bebeAtivo) return
 
     const channel = supabase
-      .channel(`sono-${bebeAtivo.id}`)
+      .channel(`bebe-sync-${bebeAtivo.id}`)
       .on(
         'postgres_changes',
         {
@@ -108,6 +108,22 @@ export function BebeProvider({ children }: { children: ReactNode }) {
         () => {
           carregarSonoAtual(bebeAtivo.id)
           setPrevisaoVersion((v) => v + 1)
+        },
+      )
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'bebes',
+          filter: `id=eq.${bebeAtivo.id}`,
+        },
+        (payload) => {
+          const novo = payload.new as Bebe
+          if (novo) {
+            setBebes((prev) => prev.map((b) => (b.id === novo.id ? novo : b)))
+            setBebeAtivo((atual) => (atual?.id === novo.id ? novo : atual))
+          }
         },
       )
       .subscribe((s) => {

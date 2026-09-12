@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
+import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import { Check, ChevronDown, ChevronUp, Zap, Star, Baby, AlertCircle, Heart, Lightbulb } from 'lucide-react'
 
 // ── Tipos ────────────────────────────────────────────────────────────────
@@ -90,6 +91,31 @@ export default function SaltosPage() {
   }, [bebeAtivo])
 
   useEffect(() => { buscarDados() }, [buscarDados])
+
+  // Recarrega apenas o status das habilidades sem piscar a tela
+  const recarregarHabilidades = useCallback(async () => {
+    if (!bebeAtivo) return
+    const { data: reg } = await supabase
+      .from('habilidades_registradas')
+      .select('habilidade_id, registrado_em')
+      .eq('bebe_id', bebeAtivo.id)
+
+    const registradas = new Set((reg ?? []).map((r) => r.habilidade_id))
+    setHabilidades((prev) =>
+      prev.map((hab) => ({
+        ...hab,
+        registrada: registradas.has(hab.id),
+      }))
+    )
+  }, [bebeAtivo])
+
+  // Realtime: sincroniza marcação de habilidades/desenvolvimento instantaneamente entre dispositivos
+  useRealtimeSync({
+    bebeId: bebeAtivo?.id,
+    tabelas: ['habilidades_registradas'],
+    userId: user?.id,
+    onChange: recarregarHabilidades,
+  })
 
   // Auto-abre o salto atual
   useEffect(() => {

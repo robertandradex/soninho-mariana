@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
+import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import RegistroModal from './RegistroModal'
 import type { TipoModal } from './RegistroModal'
 
@@ -79,6 +80,14 @@ export default function QuickCards() {
   }, [bebeAtivo])
 
   useEffect(() => { buscarUltimos() }, [buscarUltimos])
+
+  // Realtime: atualiza os cards imediatamente quando qualquer usuário registrar
+  useRealtimeSync({
+    bebeId: bebeAtivo?.id,
+    tabelas: ['amamentacao', 'fraldas', 'ordenha'],
+    userId: user?.id,
+    onChange: buscarUltimos,
+  })
 
   const tempoDecorrido = (horario: string) => {
     const diffMin = Math.floor((agora.getTime() - new Date(horario).getTime()) / 60_000)
