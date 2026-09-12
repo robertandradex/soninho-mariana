@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useBebe } from '../contexts/BebeContext'
 import { Moon, Sun } from 'lucide-react'
@@ -7,11 +7,14 @@ export default function SleepButton() {
   const { sonoAtual, registrarDormiu, registrarAcordou, bebeAtivo } = useBebe()
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState('')
+  const executandoRef = useRef(false) // guard síncrono anti-duplo-clique
 
   const dormindo = sonoAtual !== null
 
   const handlePress = async () => {
-    if (loading) return
+    // Guard síncrono: bloqueia antes mesmo do re-render
+    if (executandoRef.current || loading) return
+    executandoRef.current = true
     setLoading(true)
     setFeedback('')
 
@@ -27,8 +30,8 @@ export default function SleepButton() {
       setFeedback('Erro ao registrar. Tente novamente.')
       console.error(err)
     } finally {
+      executandoRef.current = false
       setLoading(false)
-      // Limpa o feedback após 2.5s
       setTimeout(() => setFeedback(''), 2500)
     }
   }
