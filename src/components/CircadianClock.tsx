@@ -8,9 +8,9 @@ interface Props {
   ultimoSono: RegistroSono | null
 }
 
-// Dimensões e geometria (24h com 12:00 ao meio-dia no topo)
-const CX = 160
-const CY = 160
+// Dimensões com ampla margem de respiro para evitar qualquer corte
+const CX = 175
+const CY = 175
 const R_TRACK = 120
 const TRACK_WIDTH = 14
 const R_DOT = 120
@@ -91,7 +91,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
       return d.getHours() + d.getMinutes() / 60
     }
     if (eventoAcordou) return parseHora(eventoAcordou.hora)
-    return 7 // padrão 07:00
+    return 7
   }, [ultimoSono, eventoAcordou])
 
   // Hora formatada que acordou
@@ -133,10 +133,15 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
   return (
     <div className="napper-clock-container">
       <div className="napper-clock-box">
-        <svg viewBox="0 0 320 320" className="napper-clock-svg" aria-label="Relógio circadiano de 24 horas">
+        <svg
+          viewBox="0 0 350 350"
+          className="napper-clock-svg"
+          style={{ overflow: 'visible' }}
+          aria-label="Relógio circadiano de 24 horas"
+        >
           <defs>
             {/* Glow neon do marcador da hora atual */}
-            <filter id="napperGlow" x="-20%" y="-20%" width="140%" height="140%">
+            <filter id="napperGlow" x="-30%" y="-30%" width="160%" height="160%">
               <feGaussianBlur stdDeviation="4" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
@@ -170,7 +175,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
             cy={CY}
             r={R_TRACK}
             fill="none"
-            stroke="rgba(255, 255, 255, 0.05)"
+            stroke="rgba(255, 255, 255, 0.06)"
             strokeWidth={TRACK_WIDTH}
           />
 
@@ -192,11 +197,11 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
             strokeLinecap="round"
           />
 
-          {/* 4. Ticks de 3 em 3 horas (12h no topo, 0h na base) */}
+          {/* 4. Ticks de 3 em 3 horas (com amplo espaço para nunca cortar os números) */}
           {[12, 15, 18, 21, 0, 3, 6, 9].map((h) => {
             const posInner = polar(R_TRACK - TRACK_WIDTH / 2 - 2, timeToAngle(h))
             const posOuter = polar(R_TRACK + TRACK_WIDTH / 2 + 2, timeToAngle(h))
-            const posLabel = polar(R_TRACK + TRACK_WIDTH / 2 + 13, timeToAngle(h))
+            const posLabel = polar(R_TRACK + TRACK_WIDTH / 2 + 14, timeToAngle(h))
             return (
               <g key={h}>
                 <line
@@ -204,7 +209,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
                   y1={posInner.y}
                   x2={posOuter.x}
                   y2={posOuter.y}
-                  stroke="rgba(255, 255, 255, 0.18)"
+                  stroke="rgba(255, 255, 255, 0.22)"
                   strokeWidth={1.5}
                 />
                 <text
@@ -212,9 +217,9 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
                   y={posLabel.y}
                   textAnchor="middle"
                   dominantBaseline="middle"
-                  fontSize="8.5"
-                  fontWeight="500"
-                  fill="rgba(255, 255, 255, 0.35)"
+                  fontSize="9"
+                  fontWeight="600"
+                  fill="rgba(255, 255, 255, 0.45)"
                   fontFamily="'Outfit', -apple-system, sans-serif"
                 >
                   {h === 12 ? '12h' : h === 0 ? '0h' : `${h}h`}
@@ -223,7 +228,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
             )
           })}
 
-          {/* 5. Sonecas previstas no anel (blocos lilás estilo Napper) */}
+          {/* 5. Sonecas previstas no anel */}
           {sonecasPrevistas.map((s, idx) => {
             const startH = parseHora(s.horaInicioPrevista)
             const endH = startH + s.duracaoPrevistaMin / 60
@@ -246,7 +251,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
                   transition={{ duration: 0.9, delay: idx * 0.15 }}
                 />
 
-                {/* Badge/Pill flutuante da soneca com horário */}
+                {/* Badge flutuante da soneca com horário */}
                 <g transform={`translate(${badgePos.x}, ${badgePos.y})`}>
                   <rect
                     x={-28}
@@ -274,7 +279,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
             )
           })}
 
-          {/* 6. Sono atual em andamento (se estiver dormindo) */}
+          {/* 6. Sono atual em andamento */}
           {dormindo && sonoAtualH !== null && (
             <motion.path
               d={arcPath(R_TRACK, sonoAtualH, agora)}
@@ -295,7 +300,6 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
             <text x={0} y={4} textAnchor="middle" fontSize="11">
               ☀️
             </text>
-            {/* Horário abaixo do ícone */}
             <text
               x={0}
               y={24}
@@ -309,7 +313,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
             </text>
           </g>
 
-          {/* 8. Badge Hora de Dormir da Noite (Pôr do sol acolhedor) */}
+          {/* 8. Badge Hora de Dormir da Noite */}
           <g transform={`translate(${badgeDormirPos.x}, ${badgeDormirPos.y})`}>
             <circle r={14} fill="#23142e" stroke="#f97316" strokeWidth={1.8} />
             <circle r={11} fill="#ea580c" opacity={0.3} />
@@ -329,7 +333,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
             </text>
           </g>
 
-          {/* 9. Marcador da Hora Atual (Ponto pulsante neon) */}
+          {/* 9. Marcador da Hora Atual */}
           <motion.circle
             cx={dotPos.x}
             cy={dotPos.y}
@@ -342,7 +346,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
             transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
           />
 
-          {/* 10. Círculo do miolo central com fundo translúcido cósmico */}
+          {/* 10. Miolo central translúcido */}
           <circle
             cx={CX}
             cy={CY}
@@ -353,7 +357,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
           />
         </svg>
 
-        {/* Informação Grandona Centralizada em HTML (Napper UX) */}
+        {/* Informação Grandona Centralizada em HTML */}
         <div className="napper-center-content">
           <p className="napper-center-label">
             {dormindo ? 'Dormindo há' : 'Acordada por'}
