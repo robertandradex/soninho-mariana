@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
-import type { EventoTimeline, RespostaPrever } from '../types'
+import type { EventoTimeline, RespostaPrever, RegistroFralda, RegistroAmamentacao } from '../types'
 import CircadianClock from '../components/CircadianClock'
 import SleepButton from '../components/SleepButton'
 import QuickCards from '../components/QuickCards'
@@ -14,29 +14,51 @@ import { Moon, Sun, Clock, Bell } from 'lucide-react'
 
 function tempoDecorrido(isoInicio: string): string {
   const diff = Math.floor((Date.now() - new Date(isoInicio).getTime()) / 60_000)
-  if (diff < 1) return 'agora mesmo'
+  if (diff < 1) return '< 1 min'
   if (diff < 60) return `${diff} min`
-  const h = Math.floor(diff / 60), m = diff % 60
-  return m > 0 ? `${h}h ${m}min` : `${h}h`
+  const h = Math.floor(diff / 60)
+  const m = diff % 60
+  return m > 0 ? `${h}h ${m}m` : `${h}h`
+}
+
+function minutosAte(horaStr: string): string {
+  const [h, m] = horaStr.split(':').map(Number)
+  const agora = new Date()
+  const destino = new Date()
+  destino.setHours(h, m, 0, 0)
+  if (destino.getTime() < agora.getTime()) {
+    // Se já passou hoje, calcula para amanhã
+    destino.setDate(destino.getDate() + 1)
+  }
+  const diffMin = Math.round((destino.getTime() - agora.getTime()) / 60_000)
+  if (diffMin <= 1) return 'agora'
+  if (diffMin < 60) return `em ${diffMin}m`
+  const horas = Math.floor(diffMin / 60)
+  const minutos = diffMin % 60
+  return minutos > 0 ? `em ${horas}h ${minutos}m` : `em ${horas}h`
 }
 
 export default function HomePage() {
-  const { bebeAtivo, sonoAtual, previsaoVersion, carregandoBebe, realtimeConectado } = useBebe()
+  const { bebeAtivo, sonoAtual, ultimoSono, previsaoVersion, carregandoBebe, realtimeConectado } = useBebe()
   const { perfil, user } = useAuth()
   const { permissao, pedirPermissao, agendarSoneca } = useNotificacoes()
 
   // Subscreve ao Web Push quando permissão for granted
   usePushSubscription({ bebeId: bebeAtivo?.id, userId: user?.id })
+
   const [timeline, setTimeline] = useState<EventoTimeline[]>([])
   const [loadingPrevisao, setLoadingPrevisao] = useState(true)
-  const [tick, setTick] = useState(0)
+  const [ultimaFralda, setUltimaFralda] = useState<RegistroFralda | null>(null)
+  const [ultimaAlim, setUltimaAlim] = useState<RegistroAmamentacao | null>(null)
+  const [, setTick] = useState(0)
 
-  // Atualiza o contador de tempo a cada minuto
+  // Atualiza contadores a cada 30 segundos
   useEffect(() => {
-    const id = setInterval(() => setTick((t) => t + 1), 60_000)
+    const id = setInterval(() => setTick((t) => t + 1), 30_000)
     return () => clearInterval(id)
   }, [])
 
+  // Carrega previsão do motor de sono
   const carregarPrevisao = useCallback(async () => {
     if (!bebeAtivo) return
     setLoadingPrevisao(true)
@@ -46,14 +68,42 @@ export default function HomePage() {
       })
       if (data) {
         setTimeline(data.timeline)
-        // Agenda notificações sempre que a previsão atualizar
         if (bebeAtivo) agendarSoneca(data.timeline, bebeAtivo.nome)
       }
-    } catch { /* silencioso */ }
-    finally { setLoadingPrevisao(false) }
+    } catch {
+      /* silencioso */
+    } finally {
+      setLoadingPrevisao(false)
+    }
+  }, [bebeAtivo, agendarSoneca])
+
+  // Carrega última fralda e última mamada para a faixa de status rápido do Napper
+  const carregarStatusRecente = useCallback(async () => {
+    if (!bebeAtivo) return
+
+    const { data: fralda } = await supabase
+      .from('fraldas')
+      .select('*')
+      .eq('bebe_id', bebeAtivo.id)
+      .order('horario', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (fralda) setUltimaFralda(fralda)
+
+    const { data: alim } = await supabase
+      .from('amamentacao')
+      .select('*')
+      .eq('bebe_id', bebeAtivo.id)
+      .order('horario', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    if (alim) setUltimaAlim(alim)
   }, [bebeAtivo])
 
-  useEffect(() => { carregarPrevisao() }, [carregarPrevisao, previsaoVersion])
+  useEffect(() => {
+    carregarPrevisao()
+    carregarStatusRecente()
+  }, [carregarPrevisao, carregarStatusRecente, previsaoVersion])
 
   // Próxima soneca
   const proximaSoneca = timeline.find(
@@ -65,42 +115,62 @@ export default function HomePage() {
   )
 
   const nome = perfil?.nome?.split(' ')[0] ?? ''
-  const dormindo = !!sonoAtual
+    const horaAgora = new Date().getHours()
+  const ehNoite = horaAgora >= 20 || horaAgora < 6
 
-  // Mostra banner de notificação apenas se ainda não foi respondido
-  const mostrarBannerNotif = permissao === 'default'
+  // Saudação acolhedora contextual estilo Napper (Print 2 & 3)
+  const saudacaoTexto = ehNoite
+    ? 'Modo Noite • Soninho tranquilo e profundo'
+    : 'Modo Dia • Sonecas e desenvolvimento a todo vapor!'
 
   return (
-    <div className="app-shell">
-      <div className="home-v2">
-
-        {/* ── Header compacto */}
+    <div className="app-shell napper-app-shell">
+      <div className="home-v2 napper-home">
+        {/* 1. Header do App com status Realtime */}
         <motion.header
-          className="home-v2-header"
-          initial={{ opacity: 0, y: -16 }}
+          className="home-v2-header napper-header"
+          initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
         >
           <div>
-            <p className="home-v2-saudacao">Olá{nome ? `, ${nome}` : ''}! 👋</p>
+            <p className="home-v2-saudacao">Olá{nome ? `, ${nome}` : ''} ✨</p>
             <h1 className="home-v2-titulo">
-              {carregandoBebe ? '...' : bebeAtivo?.nome ?? 'Bem-vinda'}
+              {carregandoBebe ? '...' : bebeAtivo?.nome ?? 'Mariana'}
             </h1>
           </div>
-          <div style={{ display:'flex', alignItems:'center', gap:'0.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
             {realtimeConectado && (
               <span className="rt-live-dot" title="Sincronizado em tempo real">
-                <span className="rt-live-pulse"/>
-                LIVE
+                <span className="rt-live-pulse" />
+                AO VIVO
               </span>
             )}
-            <div className="home-avatar"><span>👶</span></div>
+            <div className="home-avatar">
+              <span>👶</span>
+            </div>
           </div>
         </motion.header>
 
-        {/* ── Banner de notificações */}
+        {/* 2. Banner Contextual do Napper (Print 2 & 3) */}
+        <motion.div
+          className={`napper-greeting-card ${ehNoite ? 'napper-night-card' : 'napper-day-card'}`}
+          initial={{ opacity: 0, y: -8 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.1 }}
+        >
+          <span className="napper-greeting-icon">{ehNoite ? '🌙' : '☀️'}</span>
+          <div>
+            <h4 className="napper-greeting-title">
+              {ehNoite ? 'Boa Noite!' : 'Bom Dia, flor do dia!'}
+            </h4>
+            <p className="napper-greeting-desc">{saudacaoTexto}</p>
+          </div>
+        </motion.div>
+
+        {/* Banner de notificações (se não concedido ainda) */}
         <AnimatePresence>
-          {mostrarBannerNotif && (
+          {permissao === 'default' && (
             <motion.button
               id="btn-ativar-notificacoes"
               className="notif-banner"
@@ -115,146 +185,151 @@ export default function HomePage() {
               <span className="notif-banner-cta">Ativar</span>
             </motion.button>
           )}
-          {permissao === 'granted' && (
-            <motion.div className="notif-ok"
-              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              key="ok">
-              <Bell size={13} /> Notificações ativas
-            </motion.div>
-          )}
         </AnimatePresence>
 
-        {/* ── Relógio circadiano */}
+        {/* 3. O CÍRCULO CIRCADIANO GRANDÃO ESTILO NAPPER */}
         <motion.div
-          initial={{ opacity: 0, scale: 0.92 }}
+          initial={{ opacity: 0, scale: 0.94 }}
           animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.6, delay: 0.1 }}
+          transition={{ duration: 0.5, delay: 0.15 }}
         >
-          <CircadianClock timeline={timeline} sonoAtual={sonoAtual} />
+          <CircadianClock
+            timeline={timeline}
+            sonoAtual={sonoAtual}
+            ultimoSono={ultimoSono}
+          />
         </motion.div>
 
-        {/* ── Card de estado atual */}
+        {/* 4. FAIXA DE STATUS RÁPIDO DO NAPPER (Print 2) */}
         <motion.div
-          className="home-v2-estado"
-          initial={{ opacity: 0, y: 16 }}
+          className="napper-status-strip"
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.2 }}
         >
-          <AnimatePresence mode="wait">
-            {dormindo && sonoAtual ? (
-              <motion.div key="dormindo"
-                className="home-v2-estado-inner home-v2-dormindo"
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              >
-                <div className="home-v2-estado-left">
-                  <Moon size={16} className="home-v2-estado-icon" />
-                  <div>
-                    <p className="home-v2-estado-titulo">Dormindo</p>
-                    <p className="home-v2-estado-sub">
-                      há <strong>{tempoDecorrido(sonoAtual.inicio)}</strong>
-                      {tick > -1 /* força re-render */ && null}
-                    </p>
-                  </div>
-                </div>
-                {proximaSoneca && (
-                  <div className="home-v2-prox">
-                    <p className="home-v2-prox-label">Acorda ~</p>
-                    <p className="home-v2-prox-hora">
-                      {(() => {
-                        const [h, m] = proximaSoneca.horaInicioPrevista.split(':').map(Number)
-                        const fim = new Date()
-                        fim.setHours(h, m + proximaSoneca.duracaoPrevistaMin)
-                        return fim.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-                      })()}
-                    </p>
-                  </div>
-                )}
-              </motion.div>
-            ) : (
-              <motion.div key="acordada"
-                className="home-v2-estado-inner home-v2-acordada"
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-              >
-                <div className="home-v2-estado-left">
-                  <Sun size={16} className="home-v2-estado-icon" />
-                  <div>
-                    <p className="home-v2-estado-titulo">Acordada</p>
-                    {sonoAtual === null && !carregandoBebe && (
-                      <p className="home-v2-estado-sub">registre quando dormiu</p>
-                    )}
-                  </div>
-                </div>
-                {proximaSoneca && !loadingPrevisao && (
-                  <div className="home-v2-prox">
-                    <p className="home-v2-prox-label">Próx. soneca</p>
-                    <p className="home-v2-prox-hora">{proximaSoneca.horaInicioPrevista}</p>
-                    <p className="home-v2-prox-dur">~{proximaSoneca.duracaoPrevistaMin}min</p>
-                  </div>
-                )}
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {/* Chip 1: Acordou */}
+          <div className="napper-status-chip">
+            <span className="napper-chip-ico">☀️</span>
+            <div className="napper-chip-content">
+              <span className="napper-chip-label">Acordou</span>
+              <span className="napper-chip-val">
+                {ultimoSono?.fim ? tempoDecorrido(ultimoSono.fim) : '< 1 min'}
+              </span>
+            </div>
+          </div>
+
+          {/* Chip 2: Próxima Soneca */}
+          <div className="napper-status-chip">
+            <span className="napper-chip-ico">⛅</span>
+            <div className="napper-chip-content">
+              <span className="napper-chip-label">Próx. Soneca</span>
+              <span className="napper-chip-val">
+                {proximaSoneca ? minutosAte(proximaSoneca.horaInicioPrevista) : 'A definir'}
+              </span>
+            </div>
+          </div>
+
+          {/* Chip 3: Última Fralda */}
+          <div className="napper-status-chip">
+            <span className="napper-chip-ico">🩲</span>
+            <div className="napper-chip-content">
+              <span className="napper-chip-label">Fralda</span>
+              <span className="napper-chip-val">
+                {ultimaFralda ? tempoDecorrido(ultimaFralda.horario) : 'Hoje'}
+              </span>
+            </div>
+          </div>
+
+          {/* Chip 4: Última Mamada */}
+          <div className="napper-status-chip">
+            <span className="napper-chip-ico">🍼</span>
+            <div className="napper-chip-content">
+              <span className="napper-chip-label">Mamada</span>
+              <span className="napper-chip-val">
+                {ultimaAlim ? tempoDecorrido(ultimaAlim.horario) : 'Hoje'}
+              </span>
+            </div>
+          </div>
         </motion.div>
 
-        {/* ── Mini-timeline de hoje */}
+        {/* 5. BOTÃO PRINCIPAL DE AÇÃO DE SONO (1-TAP TOGGLE) */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.25 }}
+        >
+          <SleepButton />
+        </motion.div>
+
+        {/* 6. TIMELINE DE PREVISÃO DA ROTINA */}
         {timeline.length > 0 && !loadingPrevisao && (
           <motion.div
-            className="home-v2-timeline"
+            className="home-v2-timeline napper-timeline-card"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            transition={{ delay: 0.35 }}
+            transition={{ delay: 0.3 }}
           >
-            {timeline.slice(0, 5).map((ev, i) => (
-              <div key={i} className="home-v2-tl-item">
-                {ev.evento === 'acordou' && (
-                  <><Sun size={11} className="tl-icon-sun" />
-                    <span className="tl-hora">{ev.hora}</span>
-                    <span className="tl-label">Acordou</span></>
-                )}
-                {ev.evento === 'soneca' && (
-                  <><Moon size={11} className="tl-icon-moon" />
-                    <span className="tl-hora">{ev.horaInicioPrevista}</span>
-                    <span className="tl-label">Soneca ~{ev.duracaoPrevistaMin}min</span></>
-                )}
-                {ev.evento === 'hora_de_dormir_prevista' && (
-                  <><Moon size={11} className="tl-icon-bed" />
-                    <span className="tl-hora">{ev.hora}</span>
-                    <span className="tl-label">Hora de dormir</span></>
-                )}
-              </div>
-            ))}
+            <div className="napper-timeline-header">
+              <Clock size={14} className="tl-icon-sun" />
+              <span>Rotina Prevista para Hoje</span>
+            </div>
+
+            <div className="napper-timeline-items">
+              {timeline.slice(0, 5).map((ev, i) => (
+                <div key={i} className="home-v2-tl-item">
+                  {ev.evento === 'acordou' && (
+                    <>
+                      <Sun size={12} className="tl-icon-sun" />
+                      <span className="tl-hora">{ev.hora}</span>
+                      <span className="tl-label">Acordou</span>
+                    </>
+                  )}
+                  {ev.evento === 'soneca' && (
+                    <>
+                      <Moon size={12} className="tl-icon-moon" />
+                      <span className="tl-hora">{ev.horaInicioPrevista}</span>
+                      <span className="tl-label">
+                        Soneca ~{ev.duracaoPrevistaMin}min
+                      </span>
+                    </>
+                  )}
+                  {ev.evento === 'hora_de_dormir_prevista' && (
+                    <>
+                      <Moon size={12} className="tl-icon-bed" />
+                      <span className="tl-hora">{ev.hora}</span>
+                      <span className="tl-label">Hora de dormir da noite</span>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+
             {horaDormir && (
               <div className="home-v2-dormir-noite">
-                <Clock size={12} />
-                Hora de dormir: <strong>{horaDormir.hora}</strong>
+                <span>🌅</span>
+                <span>
+                  Hora ideal para dormir: <strong>{horaDormir.hora}</strong>
+                </span>
               </div>
             )}
           </motion.div>
         )}
 
-        {/* ── Botão dormiu/acordou */}
+        {/* 7. QUICK CARDS DE ATIVIDADES */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.3 }}
+          transition={{ duration: 0.4, delay: 0.35 }}
         >
-          <SleepButton />
-        </motion.div>
-
-        {/* ── QuickCards */}
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.4 }}
-        >
-          <p className="home-section-label">Registro rápido</p>
+          <p className="home-section-label">Acesso Rápido</p>
           <QuickCards />
         </motion.div>
 
-        <div style={{ height: '1rem' }} />
+        <div style={{ height: '5.5rem' }} />
       </div>
+
+      {/* Navegação Inferior com FAB central do Napper */}
       <BottomNav />
     </div>
   )
 }
-

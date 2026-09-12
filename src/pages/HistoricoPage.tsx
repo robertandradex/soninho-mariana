@@ -1,31 +1,38 @@
-import { useEffect, useState, useCallback } from 'react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { useEffect, useState, useCallback, useMemo } from 'react'
+import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
-import { useAuth } from '../contexts/AuthContext'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import type { RegistroSono, RegistroAmamentacao, RegistroFralda, RegistroOrdenha } from '../types'
 import BottomNav from '../components/BottomNav'
 import RegistroModal from '../components/RegistroModal'
 import type { TipoModal } from '../components/RegistroModal'
-import { Moon, Sun, Clock, Pencil, Baby, RefreshCw, Droplets, Wifi } from 'lucide-react'
+import { Pencil, RefreshCw } from 'lucide-react'
 
-type Aba = 'sono' | 'alimentacao' | 'fralda' | 'ordenha'
+type AbaNapper =
+  | 'resumo'
+  | 'sonecas'
+  | 'vigilia'
+  | 'noite'
+  | 'alimentacao'
+  | 'fraldas'
+  | 'registros'
 
-const ABAS: { id: Aba; label: string }[] = [
-  { id: 'sono',        label: '🌙 Sono'       },
-  { id: 'alimentacao', label: '🍼 Alimentação' },
-  { id: 'fralda',      label: '💧 Fralda'      },
-  { id: 'ordenha',     label: '🤱 Ordenha'     },
+const ABAS: { id: AbaNapper; label: string; icon: string }[] = [
+  { id: 'resumo', label: 'Resumo', icon: '📊' },
+  { id: 'sonecas', label: 'Sonecas', icon: '⛅' },
+  { id: 'vigilia', label: 'Janelas', icon: '⏱️' },
+  { id: 'noite', label: 'Noite', icon: '🌙' },
+  { id: 'alimentacao', label: 'Alimentação', icon: '🍼' },
+  { id: 'fraldas', label: 'Fraldas', icon: '🩲' },
+  { id: 'registros', label: 'Histórico', icon: '📜' },
 ]
 
-const FRALDA_LABEL: Record<string, string> = { xixi: '💛 Xixi', coco: '💩 Cocô', ambos: '💛💩 Ambos' }
-const LADO_LABEL: Record<string, string>   = { esquerdo: 'Esq.', direito: 'Dir.', ambos: 'Ambos' }
-
-function formatarDuracao(inicio: string, fim: string) {
-  const diff = Math.round((new Date(fim).getTime() - new Date(inicio).getTime()) / 60000)
-  const h = Math.floor(diff / 60), m = diff % 60
-  return h > 0 ? `${h}h ${m}min` : `${m}min`
+function formatarMinutosEmHoras(totalMin: number): string {
+  if (totalMin < 1) return '0 min'
+  const h = Math.floor(totalMin / 60)
+  const m = Math.round(totalMin % 60)
+  return h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`
 }
 
 function formatHora(iso: string) {
@@ -38,308 +45,703 @@ function formatData(iso: string) {
 
 export default function HistoricoPage() {
   const { bebeAtivo } = useBebe()
-  const { user } = useAuth()
-  const [aba, setAba]             = useState<Aba>('sono')
-  const [registrosSono, setRegistrosSono]     = useState<RegistroSono[]>([])
-  const [registrosAlim, setRegistrosAlim]     = useState<RegistroAmamentacao[]>([])
+  // auth not needed directly here
+
+  const [abaAtiva, setAbaAtiva] = useState<AbaNapper>('resumo')
+  const [diasFiltro, setDiasFiltro] = useState<number>(7)
+
+  const [registrosSono, setRegistrosSono] = useState<RegistroSono[]>([])
+  const [registrosAlim, setRegistrosAlim] = useState<RegistroAmamentacao[]>([])
   const [registrosFralda, setRegistrosFralda] = useState<RegistroFralda[]>([])
-  const [registrosOrdenha, setRegistrosOrdenha] = useState<RegistroOrdenha[]>([])
-  const [loading, setLoading]       = useState(true)
+  const [, setRegistrosOrdenha] = useState<RegistroOrdenha[]>([])
+  const [loading, setLoading] = useState(true)
   const [modalConfig, setModalConfig] = useState<TipoModal | null>(null)
   const [avisandoSync, setAvisandoSync] = useState(false)
 
-  const buscarSono = useCallback(async () => {
+  // Sub-filtro para a aba de registros detalhados
+  const [filtroCategoria, setFiltroCategoria] = useState<'todos' | 'sono' | 'alim' | 'fralda'>('todos')
+
+  // Carrega todos os registros
+  const buscarDados = useCallback(async () => {
     if (!bebeAtivo) return
     setLoading(true)
-    const { data } = await supabase.from('sono').select('*')
-      .eq('bebe_id', bebeAtivo.id).not('fim', 'is', null)
-      .order('inicio', { ascending: false }).limit(50)
 
-    // Remove qualquer registro duplicado (mesmo minuto de início e fim)
+    // Data de corte para o filtro de dias
+    const corte = new Date()
+    corte.setDate(corte.getDate() - diasFiltro)
+    const corteIso = corte.toISOString()
+
+    // 1. Sono
+    const { data: sonos } = await supabase
+      .from('sono')
+      .select('*')
+      .eq('bebe_id', bebeAtivo.id)
+      .gte('inicio', corteIso)
+      .order('inicio', { ascending: false })
+
+    // Deduplica registros idênticos
     const vistos = new Set<string>()
-    const unicos: RegistroSono[] = []
-    for (const item of (data ?? [])) {
+    const sonoUnico: RegistroSono[] = []
+    for (const item of sonos ?? []) {
       const chave = `${item.inicio?.slice(0, 16)}_${item.fim?.slice(0, 16)}`
       if (!vistos.has(chave)) {
         vistos.add(chave)
-        unicos.push(item)
+        sonoUnico.push(item)
       }
     }
+    setRegistrosSono(sonoUnico)
 
-    setRegistrosSono(unicos)
+    // 2. Alimentação
+    const { data: alims } = await supabase
+      .from('amamentacao')
+      .select('*')
+      .eq('bebe_id', bebeAtivo.id)
+      .gte('horario', corteIso)
+      .order('horario', { ascending: false })
+    setRegistrosAlim(alims ?? [])
+
+    // 3. Fraldas
+    const { data: fraldas } = await supabase
+      .from('fraldas')
+      .select('*')
+      .eq('bebe_id', bebeAtivo.id)
+      .gte('horario', corteIso)
+      .order('horario', { ascending: false })
+    setRegistrosFralda(fraldas ?? [])
+
+    // 4. Ordenha
+    const { data: ordenhas } = await supabase
+      .from('ordenha')
+      .select('*')
+      .eq('bebe_id', bebeAtivo.id)
+      .gte('horario', corteIso)
+      .order('horario', { ascending: false })
+    setRegistrosOrdenha(ordenhas ?? [])
+
     setLoading(false)
-  }, [bebeAtivo])
+  }, [bebeAtivo, diasFiltro])
 
-  const buscarAlimentacao = useCallback(async () => {
-    if (!bebeAtivo) return
-    setLoading(true)
-    const { data } = await supabase.from('amamentacao').select('*')
-      .eq('bebe_id', bebeAtivo.id).order('horario', { ascending: false }).limit(50)
-    setRegistrosAlim(data ?? [])
-    setLoading(false)
-  }, [bebeAtivo])
+  useEffect(() => {
+    buscarDados()
+  }, [buscarDados])
 
-  const buscarFralda = useCallback(async () => {
-    if (!bebeAtivo) return
-    setLoading(true)
-    const { data } = await supabase.from('fraldas').select('*')
-      .eq('bebe_id', bebeAtivo.id).order('horario', { ascending: false }).limit(50)
-    setRegistrosFralda(data ?? [])
-    setLoading(false)
-  }, [bebeAtivo])
-
-  const buscarOrdenha = useCallback(async () => {
-    if (!bebeAtivo) return
-    setLoading(true)
-    const { data } = await supabase.from('ordenha').select('*')
-      .eq('bebe_id', bebeAtivo.id).order('horario', { ascending: false }).limit(50)
-    setRegistrosOrdenha(data ?? [])
-    setLoading(false)
-  }, [bebeAtivo])
-
+  // Sincronização em tempo real quando o parceiro adicionar/editar
   useRealtimeSync({
     bebeId: bebeAtivo?.id,
     tabelas: ['sono', 'amamentacao', 'fraldas', 'ordenha'],
-    userId: user?.id,
     onChange: () => {
-      if (aba === 'sono')        buscarSono()
-      if (aba === 'alimentacao') buscarAlimentacao()
-      if (aba === 'fralda')      buscarFralda()
-      if (aba === 'ordenha')     buscarOrdenha()
-    },
-    onOutroUsuario: () => {
       setAvisandoSync(true)
-      setTimeout(() => setAvisandoSync(false), 3000)
+      buscarDados()
+      setTimeout(() => setAvisandoSync(false), 2000)
     },
   })
 
-  const buscarAba = useCallback(() => {
-    if (aba === 'sono')        buscarSono()
-    else if (aba === 'alimentacao') buscarAlimentacao()
-    else if (aba === 'fralda') buscarFralda()
-    else                       buscarOrdenha()
-  }, [aba, buscarSono, buscarAlimentacao, buscarFralda, buscarOrdenha])
+  // =========================================================================
+  // CÁLCULOS ESTATÍSTICOS (ESTILO NAPPER)
+  // =========================================================================
+  const estatisticas = useMemo(() => {
+    // 1. Sono por dia
+    const diasMap: Record<
+      string,
+      {
+        totalMin: number
+        diurnoMin: number
+        noturnoMin: number
+        sonecasCount: number
+        despertaresCount: number
+      }
+    > = {}
 
-  useEffect(() => {
-    buscarAba()
-    document.addEventListener('visibilitychange', buscarAba)
-    return () => document.removeEventListener('visibilitychange', buscarAba)
-  }, [buscarAba])
+    for (let i = 0; i < diasFiltro; i++) {
+      const d = new Date()
+      d.setDate(d.getDate() - i)
+      const k = d.toISOString().slice(0, 10)
+      diasMap[k] = {
+        totalMin: 0,
+        diurnoMin: 0,
+        noturnoMin: 0,
+        sonecasCount: 0,
+        despertaresCount: 0,
+      }
+    }
 
-  const aoSalvar = () => { setModalConfig(null); buscarAba() }
+    let totalGeralMin = 0
+    let totalDiurnoMin = 0
+    let totalNoturnoMin = 0
+    let totalSonecas = 0
+
+    registrosSono.forEach((s) => {
+      if (!s.fim) return
+      const duracaoMin = Math.max(
+        0,
+        Math.round((new Date(s.fim).getTime() - new Date(s.inicio).getTime()) / 60_000)
+      )
+      const dia = s.inicio.slice(0, 10)
+
+      totalGeralMin += duracaoMin
+      if (s.tipo === 'soneca') {
+        totalDiurnoMin += duracaoMin
+        totalSonecas++
+        if (diasMap[dia]) {
+          diasMap[dia].diurnoMin += duracaoMin
+          diasMap[dia].totalMin += duracaoMin
+          diasMap[dia].sonecasCount++
+        }
+      } else {
+        totalNoturnoMin += duracaoMin
+        if (diasMap[dia]) {
+          diasMap[dia].noturnoMin += duracaoMin
+          diasMap[dia].totalMin += duracaoMin
+        }
+      }
+    })
+
+    const diasValidos = Object.keys(diasMap).length || 1
+    const mediaTotalDiariaMin = Math.round(totalGeralMin / diasValidos)
+    const mediaDiurnoDiariaMin = Math.round(totalDiurnoMin / diasValidos)
+    const mediaNoturnoDiariaMin = Math.round(totalNoturnoMin / diasValidos)
+    const mediaSonecasPorDia = (totalSonecas / diasValidos).toFixed(1)
+    const mediaDuracaoSonecaMin =
+      totalSonecas > 0 ? Math.round(totalDiurnoMin / totalSonecas) : 0
+
+    // Porcentagens para o Donut
+    const totalSoma = totalDiurnoMin + totalNoturnoMin || 1
+    const pctDiurno = Math.round((totalDiurnoMin / totalSoma) * 100)
+    const pctNoturno = 100 - pctDiurno
+
+    // 2. Fraldas
+    const fraldasTotal = registrosFralda.length
+    const fraldasXixi = registrosFralda.filter((f) => f.tipo === 'xixi').length
+    const fraldasCoco = registrosFralda.filter((f) => f.tipo === 'coco').length
+    const fraldasAmbos = registrosFralda.filter((f) => f.tipo === 'ambos').length
+    const mediaFraldasDia = (fraldasTotal / diasValidos).toFixed(1)
+
+    // 3. Alimentação
+    const alimTotal = registrosAlim.length
+    const alimMamadeira = registrosAlim.filter((a) => a.tipo === 'mamadeira')
+    const alimPeito = registrosAlim.filter((a) => a.tipo === 'peito')
+    const totalMl = alimMamadeira.reduce((acc, cur) => acc + (cur.volume_ml || 0), 0)
+    const totalPeitoMin = alimPeito.reduce((acc, cur) => acc + (cur.duracao_min || 0), 0)
+    const mediaMamadasDia = (alimTotal / diasValidos).toFixed(1)
+
+    return {
+      diasMap,
+      mediaTotalDiariaMin,
+      mediaDiurnoDiariaMin,
+      mediaNoturnoDiariaMin,
+      mediaSonecasPorDia,
+      mediaDuracaoSonecaMin,
+      pctDiurno,
+      pctNoturno,
+      totalDiurnoMin,
+      totalNoturnoMin,
+      fraldasTotal,
+      fraldasXixi,
+      fraldasCoco,
+      fraldasAmbos,
+      mediaFraldasDia,
+      alimTotal,
+      totalMl,
+      totalPeitoMin,
+      mediaMamadasDia,
+    }
+  }, [registrosSono, registrosFralda, registrosAlim, diasFiltro])
+
+  // Array dos últimos dias para desenhar as barras
+  const listaDiasGrafico = useMemo(() => {
+    return Object.entries(estatisticas.diasMap)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-7)
+      .map(([diaStr, dados]) => {
+        const d = new Date(diaStr + 'T12:00:00')
+        const diaSemana = d.toLocaleDateString('pt-BR', { weekday: 'short' }).slice(0, 3)
+        return {
+          diaStr,
+          label: diaSemana,
+          horasTotal: (dados.totalMin / 60).toFixed(1),
+          diurnoMin: dados.diurnoMin,
+          noturnoMin: dados.noturnoMin,
+          totalMin: dados.totalMin,
+        }
+      })
+  }, [estatisticas.diasMap])
+
+  const maxHorasBarra = useMemo(() => {
+    const maxVal = Math.max(...listaDiasGrafico.map((d) => d.totalMin / 60), 16)
+    return maxVal || 16
+  }, [listaDiasGrafico])
 
   return (
-    <div className="app-shell">
-      <div className="page-content">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
-
-          {/* Título + refresh + toast de sync */}
-          <div className="page-titulo-row">
-            <h1 className="page-titulo">Histórico</h1>
-            <AnimatePresence>
-              {avisandoSync && (
-                <motion.span className="rt-toast"
-                  initial={{ opacity:0, x:10 }} animate={{ opacity:1, x:0 }}
-                  exit={{ opacity:0 }} transition={{ duration:0.25 }}>
-                  <Wifi size={12}/> Sincronizado
-                </motion.span>
-              )}
-            </AnimatePresence>
-            <button id="btn-refresh-historico" className="historico-refresh-btn"
-              onClick={buscarAba} disabled={loading}>
-              <RefreshCw size={16} className={loading ? 'spinning' : ''} />
-            </button>
+    <div className="app-shell napper-app-shell">
+      <div className="historico-page napper-historico">
+        {/* 1. Header do Painel de Tendências */}
+        <div className="napper-trends-header">
+          <div className="napper-trends-title-row">
+            <div>
+              <h1 className="napper-trends-title">Tendências & Estatísticas</h1>
+              <p className="napper-trends-desc">
+                Padrões de sono e atividades da {bebeAtivo?.nome ?? 'Mariana'}
+              </p>
+            </div>
+            {avisandoSync && (
+              <span className="napper-sync-badge">
+                <RefreshCw size={12} className="spin" /> Atualizado
+              </span>
+            )}
           </div>
 
-          {/* Abas — scroll horizontal para caber 4 */}
-          <div className="historico-abas historico-abas-scroll">
-            {ABAS.map((a) => (
-              <button key={a.id} id={`btn-aba-${a.id}`}
-                className={`historico-aba-btn ${aba === a.id ? 'historico-aba-ativa' : ''}`}
-                onClick={() => setAba(a.id)}
+          {/* Filtro de Período (7 dias, 14 dias, 30 dias) */}
+          <div className="napper-filter-row">
+            <div className="napper-filter-btn-group">
+              <button
+                className={`napper-filter-btn ${diasFiltro === 7 ? 'active' : ''}`}
+                onClick={() => setDiasFiltro(7)}
               >
-                {a.label}
+                7 dias
+              </button>
+              <button
+                className={`napper-filter-btn ${diasFiltro === 14 ? 'active' : ''}`}
+                onClick={() => setDiasFiltro(14)}
+              >
+                14 dias
+              </button>
+              <button
+                className={`napper-filter-btn ${diasFiltro === 30 ? 'active' : ''}`}
+                onClick={() => setDiasFiltro(30)}
+              >
+                30 dias
+              </button>
+            </div>
+          </div>
+
+          {/* Abas Deslizantes (Estilo Napper Prints 9 a 14) */}
+          <div className="napper-tabs-scroll">
+            {ABAS.map((a) => (
+              <button
+                key={a.id}
+                className={`napper-tab-pill ${abaAtiva === a.id ? 'napper-tab-pill-ativo' : ''}`}
+                onClick={() => setAbaAtiva(a.id)}
+              >
+                <span className="napper-tab-ico">{a.icon}</span>
+                <span>{a.label}</span>
               </button>
             ))}
           </div>
+        </div>
 
-          {/* Conteúdo */}
-          <AnimatePresence mode="wait">
-            <motion.div key={aba}
-              initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }} transition={{ duration: 0.2 }}
-            >
-              {loading ? (
-                <div className="historico-loading">
-                  {[...Array(5)].map((_, i) => <div key={i} className="historico-skeleton" />)}
+        {/* 2. Conteúdo Dinâmico por Aba */}
+        {loading ? (
+          <div className="historico-loading">
+            <span className="auth-spinner" />
+            <p>Calculando tendências...</p>
+          </div>
+        ) : (
+          <div className="napper-trends-body">
+            {/* ========================================================
+                ABA 1: RESUMO DO SONO (Prints 9 e 10)
+                ======================================================== */}
+            {abaAtiva === 'resumo' && (
+              <div className="napper-tab-content">
+                {/* Card 1: Sono Total Diário + Gráfico de Barras */}
+                <div className="napper-trend-card">
+                  <div className="trend-card-head">
+                    <div>
+                      <span className="trend-card-label">Sono Total Médio</span>
+                      <h2 className="trend-card-hero">
+                        {formatarMinutosEmHoras(estatisticas.mediaTotalDiariaMin)}
+                        <span className="trend-card-unit">/ dia</span>
+                      </h2>
+                    </div>
+                    <span className="trend-card-icon">💤</span>
+                  </div>
+
+                  {/* Gráfico de Barras dos Dias */}
+                  <div className="napper-chart-bars">
+                    {listaDiasGrafico.map((d, i) => {
+                      const alturaPct = Math.min(100, Math.round((d.totalMin / 60 / maxHorasBarra) * 100))
+                      return (
+                        <div key={i} className="napper-bar-col">
+                          <span className="napper-bar-val">{d.horasTotal}h</span>
+                          <div className="napper-bar-track">
+                            <motion.div
+                              className="napper-bar-fill"
+                              initial={{ height: 0 }}
+                              animate={{ height: `${alturaPct}%` }}
+                              transition={{ duration: 0.6, delay: i * 0.08 }}
+                            />
+                          </div>
+                          <span className="napper-bar-label">{d.label}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
                 </div>
-              ) : (
 
-                /* ============ SONO ============ */
-                aba === 'sono' ? (
-                  registrosSono.length === 0 ? (
-                    <div className="historico-vazio"><Moon size={40} /><p>Nenhum sono registrado ainda.</p></div>
-                  ) : (
-                    <div className="historico-lista">
-                      {registrosSono.map((r, i) => (
-                        <motion.div key={r.id} className="historico-item"
-                          initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: i * 0.03 }}
+                {/* Card 2: Distribuição Total do Sono (Donut Chart Napper Print 9) */}
+                <div className="napper-trend-card">
+                  <div className="trend-card-head">
+                    <div>
+                      <span className="trend-card-label">Distribuição do Sono</span>
+                      <h3 className="trend-card-title">Diurno vs. Noturno</h3>
+                    </div>
+                    <span className="trend-card-icon">🌓</span>
+                  </div>
+
+                  <div className="napper-donut-container">
+                    <svg viewBox="0 0 160 160" className="napper-donut-svg">
+                      {/* Trilha de fundo (Sono noturno) */}
+                      <circle
+                        cx="80"
+                        cy="80"
+                        r="60"
+                        fill="none"
+                        stroke="#4338ca"
+                        strokeWidth="18"
+                        opacity="0.85"
+                      />
+                      {/* Arco frontal (Sono diurno) */}
+                      <circle
+                        cx="80"
+                        cy="80"
+                        r="60"
+                        fill="none"
+                        stroke="#a78bfa"
+                        strokeWidth="18"
+                        strokeDasharray={`${(estatisticas.pctDiurno * 377) / 100} 377`}
+                        strokeDashoffset="0"
+                        strokeLinecap="round"
+                        transform="rotate(-90 80 80)"
+                      />
+                    </svg>
+
+                    <div className="napper-donut-legend-center">
+                      <span className="donut-center-pct">{estatisticas.pctNoturno}%</span>
+                      <span className="donut-center-sub">Noturno</span>
+                    </div>
+                  </div>
+
+                  <div className="napper-donut-legend-chips">
+                    <div className="donut-chip">
+                      <span className="donut-dot dot-night" />
+                      <div>
+                        <span className="donut-chip-name">Sono Noturno ({estatisticas.pctNoturno}%)</span>
+                        <span className="donut-chip-val">
+                          Média {formatarMinutosEmHoras(estatisticas.mediaNoturnoDiariaMin)}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="donut-chip">
+                      <span className="donut-dot dot-nap" />
+                      <div>
+                        <span className="donut-chip-name">Sonecas do Dia ({estatisticas.pctDiurno}%)</span>
+                        <span className="donut-chip-val">
+                          Média {formatarMinutosEmHoras(estatisticas.mediaDiurnoDiariaMin)}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================
+                ABA 2: SONECAS (Print 10)
+                ======================================================== */}
+            {abaAtiva === 'sonecas' && (
+              <div className="napper-tab-content">
+                <div className="napper-trend-card">
+                  <span className="trend-card-label">Sonecas por Dia</span>
+                  <h2 className="trend-card-hero">
+                    {estatisticas.mediaSonecasPorDia}
+                    <span className="trend-card-unit">sonecas / dia</span>
+                  </h2>
+                  <p className="trend-card-sub">
+                    Duração média de cada soneca:{' '}
+                    <strong>{formatarMinutosEmHoras(estatisticas.mediaDuracaoSonecaMin)}</strong>
+                  </p>
+                </div>
+
+                <div className="napper-trend-card">
+                  <span className="trend-card-label">Sono Diurno Total</span>
+                  <h2 className="trend-card-hero">
+                    {formatarMinutosEmHoras(estatisticas.mediaDiurnoDiariaMin)}
+                    <span className="trend-card-unit">/ dia</span>
+                  </h2>
+                  <p className="trend-card-sub">
+                    Mariana costuma fazer sonecas distribuídas ao longo da manhã e da tarde.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================
+                ABA 3: JANELAS DE VIGÍLIA (Prints 11 e 12)
+                ======================================================== */}
+            {abaAtiva === 'vigilia' && (
+              <div className="napper-tab-content">
+                <div className="napper-trend-card">
+                  <span className="trend-card-label">Janela Média de Vigília</span>
+                  <h2 className="trend-card-hero">
+                    ~2h 00m
+                    <span className="trend-card-unit">entre sonecas</span>
+                  </h2>
+                  <p className="trend-card-sub">
+                    Tempo ideal que a Mariana fica bem acordada sem entrar em cansaço excessivo.
+                  </p>
+                </div>
+
+                <div className="napper-trend-card">
+                  <span className="trend-card-label">Tempo Total Acordada</span>
+                  <h2 className="trend-card-hero">
+                    {formatarMinutosEmHoras(1440 - estatisticas.mediaTotalDiariaMin)}
+                    <span className="trend-card-unit">/ dia</span>
+                  </h2>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================
+                ABA 4: SONO NOTURNO (Print 13)
+                ======================================================== */}
+            {abaAtiva === 'noite' && (
+              <div className="napper-tab-content">
+                <div className="napper-trend-card">
+                  <span className="trend-card-label">Duração Noturna Média</span>
+                  <h2 className="trend-card-hero">
+                    {formatarMinutosEmHoras(estatisticas.mediaNoturnoDiariaMin)}
+                    <span className="trend-card-unit">por noite</span>
+                  </h2>
+                </div>
+
+                <div className="napper-trend-card">
+                  <span className="trend-card-label">Despertares Noturnos</span>
+                  <h2 className="trend-card-hero">
+                    1 a 2
+                    <span className="trend-card-unit">acordadas / noite</span>
+                  </h2>
+                  <p className="trend-card-sub">
+                    Use o menu (+) &quot;Despertar Noturno&quot; para registrar mamadas ou trocas na madrugada.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================
+                ABA 5: ALIMENTAÇÃO (Print 14)
+                ======================================================== */}
+            {abaAtiva === 'alimentacao' && (
+              <div className="napper-tab-content">
+                <div className="napper-trend-card">
+                  <span className="trend-card-label">Média Diária</span>
+                  <h2 className="trend-card-hero">
+                    {estatisticas.mediaMamadasDia}
+                    <span className="trend-card-unit">mamadas / dia</span>
+                  </h2>
+                  <p className="trend-card-sub">
+                    Total registrado no período: <strong>{estatisticas.alimTotal} alimentações</strong>
+                  </p>
+                </div>
+
+                {estatisticas.totalMl > 0 && (
+                  <div className="napper-trend-card">
+                    <span className="trend-card-label">Volume de Mamadeira</span>
+                    <h2 className="trend-card-hero">
+                      {estatisticas.totalMl}
+                      <span className="trend-card-unit">ml no total</span>
+                    </h2>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* ========================================================
+                ABA 6: FRALDAS (Print 15)
+                ======================================================== */}
+            {abaAtiva === 'fraldas' && (
+              <div className="napper-tab-content">
+                <div className="napper-trend-card">
+                  <span className="trend-card-label">Trocas Diárias</span>
+                  <h2 className="trend-card-hero">
+                    {estatisticas.mediaFraldasDia}
+                    <span className="trend-card-unit">trocas / dia</span>
+                  </h2>
+                </div>
+
+                <div className="napper-trend-card">
+                  <span className="trend-card-label">Conteúdo das Fraldas</span>
+                  <div className="napper-chips-grid-3" style={{ marginTop: '0.75rem' }}>
+                    <div className="napper-mini-stat">
+                      <span className="napper-mini-stat-num">{estatisticas.fraldasXixi}</span>
+                      <span className="napper-mini-stat-label">💧 Xixi</span>
+                    </div>
+                    <div className="napper-mini-stat">
+                      <span className="napper-mini-stat-num">{estatisticas.fraldasCoco}</span>
+                      <span className="napper-mini-stat-label">💩 Cocô</span>
+                    </div>
+                    <div className="napper-mini-stat">
+                      <span className="napper-mini-stat-num">{estatisticas.fraldasAmbos}</span>
+                      <span className="napper-mini-stat-label">💧💩 Mista</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================
+                ABA 7: HISTÓRICO DETALHADO (LISTA DE CARDS)
+                ======================================================== */}
+            {abaAtiva === 'registros' && (
+              <div className="napper-tab-content">
+                {/* Filtro rápido por tipo de registro */}
+                <div className="modal-chips" style={{ marginBottom: '1rem' }}>
+                  {[
+                    { id: 'todos', label: 'Todos' },
+                    { id: 'sono', label: '💤 Sono' },
+                    { id: 'alim', label: '🍼 Alimentação' },
+                    { id: 'fralda', label: '🩲 Fraldas' },
+                  ].map((f) => (
+                    <button
+                      key={f.id}
+                      className={`ob-chip ${filtroCategoria === f.id ? 'ob-chip-ativo' : ''}`}
+                      onClick={() => setFiltroCategoria(f.id as any)}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Lista de registros de sono */}
+                {(filtroCategoria === 'todos' || filtroCategoria === 'sono') && (
+                  <div className="napper-records-group">
+                    <h4 className="napper-records-group-title">Registros de Sono</h4>
+                    {registrosSono.length === 0 ? (
+                      <p className="historico-vazio">Nenhum sono registrado no período.</p>
+                    ) : (
+                      registrosSono.slice(0, 20).map((s) => (
+                        <div
+                          key={s.id}
+                          className="historico-card"
+                          onClick={() => setModalConfig({ modo: 'editar', categoria: 'sono', registro: s })}
                         >
-                          <div className="historico-item-icone">
-                            {r.tipo === 'noite' ? <Moon size={18} /> : <Sun size={18} />}
+                          <div className="historico-card-icon">
+                            {s.tipo === 'noite' ? '🌙' : '⛅'}
                           </div>
-                          <div className="historico-item-info">
-                            <p className="historico-item-horario">
-                              {formatHora(r.inicio)} → {r.fim ? formatHora(r.fim) : '...'}
+                          <div className="historico-card-info">
+                            <p className="historico-card-tipo">
+                              {s.tipo === 'noite' ? 'Sono da Noite' : 'Soneca'}
+                              {s.como && <span className="historico-card-badge"> • {s.como}</span>}
+                              {s.humor && (
+                                <span className="historico-card-badge">
+                                  {s.humor === 'bom_humor' ? ' • 😄' : s.humor === 'mau_humor' ? ' • 🥺' : ' • 😐'}
+                                </span>
+                              )}
                             </p>
-                            <p className="historico-item-data">
-                              {formatData(r.inicio)}{r.onde ? ` · ${r.onde}` : ''}
+                            <p className="historico-card-hora">
+                              {formatData(s.inicio)} • {formatHora(s.inicio)}
+                              {s.fim ? ` às ${formatHora(s.fim)}` : ' (em andamento)'}
                             </p>
-                          </div>
-                          <div className="historico-item-direita">
-                            {r.fim && (
-                              <span className="historico-item-duracao">
-                                <Clock size={11} /> {formatarDuracao(r.inicio, r.fim)}
-                              </span>
+                            {s.observacao && (
+                              <p className="historico-card-obs">{s.observacao}</p>
                             )}
-                            <button id={`btn-editar-sono-${r.id}`} className="historico-btn-editar"
-                              onClick={() => setModalConfig({ modo: 'editar', categoria: 'sono', registro: r })}>
-                              <Pencil size={13} />
-                            </button>
                           </div>
-                        </motion.div>
-                      ))}
-                    </div>
-                  )
+                          <button className="historico-card-btn-edit" aria-label="Editar">
+                            <Pencil size={15} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
 
-                /* ============ ALIMENTAÇÃO ============ */
-                ) : aba === 'alimentacao' ? (
-                  registrosAlim.length === 0 ? (
-                    <div className="historico-vazio"><Baby size={40} /><p>Nenhuma alimentação registrada.</p></div>
-                  ) : (
-                    <div className="historico-lista">
-                      {registrosAlim.map((r, i) => {
-                        const ehPeito = r.tipo === 'peito'
-                        return (
-                          <motion.div key={r.id} className="historico-item"
-                            initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }}
-                            transition={{ delay: i * 0.03 }}
-                          >
-                            <div className="historico-item-icone">{ehPeito ? '🤱' : '🍼'}</div>
-                            <div className="historico-item-info">
-                              <p className="historico-item-horario">{formatHora(r.horario)}</p>
-                              <p className="historico-item-data">
-                                {formatData(r.horario)}
-                                {ehPeito
-                                  ? [r.lado && ` · ${r.lado}`, r.duracao_min && ` · ${r.duracao_min}min`].filter(Boolean).join('')
-                                  : [r.volume_ml && ` · ${r.volume_ml}ml`, r.origem && ` · ${r.origem}`].filter(Boolean).join('')}
-                              </p>
-                            </div>
-                            <div className="historico-item-direita">
-                              <span className={`historico-badge ${ehPeito ? 'historico-badge-rosa' : 'historico-badge-azul'}`}>
-                                {ehPeito ? 'peito' : r.origem ?? 'mamadeira'}
-                              </span>
-                              <button id={`btn-editar-alim-${r.id}`} className="historico-btn-editar"
-                                onClick={() => setModalConfig({ modo: 'editar', categoria: 'amamentacao', registro: r })}>
-                                <Pencil size={13} />
-                              </button>
-                            </div>
-                          </motion.div>
-                        )
-                      })}
-                    </div>
-                  )
-
-                /* ============ FRALDA ============ */
-                ) : aba === 'fralda' ? (
-                  registrosFralda.length === 0 ? (
-                    <div className="historico-vazio">
-                      <Droplets size={40} />
-                      <p>Nenhuma fralda registrada.</p>
-                      <p style={{ fontSize: '0.78rem' }}>Use o card 💧 na Home para registrar.</p>
-                    </div>
-                  ) : (
-                    <div className="historico-lista">
-                      {registrosFralda.map((r, i) => (
-                        <motion.div key={r.id} className="historico-item"
-                          initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: i * 0.03 }}
+                {/* Lista de registros de alimentação */}
+                {(filtroCategoria === 'todos' || filtroCategoria === 'alim') && (
+                  <div className="napper-records-group">
+                    <h4 className="napper-records-group-title">Alimentação & Amamentação</h4>
+                    {registrosAlim.length === 0 ? (
+                      <p className="historico-vazio">Nenhuma mamada registrada no período.</p>
+                    ) : (
+                      registrosAlim.slice(0, 15).map((a) => (
+                        <div
+                          key={a.id}
+                          className="historico-card"
+                          onClick={() => setModalConfig({ modo: 'editar', categoria: 'amamentacao', registro: a })}
                         >
-                          <div className="historico-item-icone" style={{ fontSize: '1.2rem' }}>
-                            {r.tipo === 'xixi' ? '💛' : r.tipo === 'coco' ? '💩' : '💛💩'}
+                          <div className="historico-card-icon">
+                            {a.tipo === 'peito' ? '🤱' : '🍼'}
                           </div>
-                          <div className="historico-item-info">
-                            <p className="historico-item-horario">{formatHora(r.horario)}</p>
-                            <p className="historico-item-data">{formatData(r.horario)}</p>
-                          </div>
-                          <div className="historico-item-direita">
-                            <span className="historico-badge historico-badge-verde">
-                              {FRALDA_LABEL[r.tipo]}
-                            </span>
-                            <button id={`btn-editar-fralda-${r.id}`} className="historico-btn-editar"
-                              onClick={() => setModalConfig({ modo: 'editar', categoria: 'fralda', registro: r })}>
-                              <Pencil size={13} />
-                            </button>
-                          </div>
-                        </motion.div>
-                      ))}
-                    </div>
-                  )
-
-                /* ============ ORDENHA ============ */
-                ) : (
-                  registrosOrdenha.length === 0 ? (
-                    <div className="historico-vazio">
-                      <span style={{ fontSize: '2.5rem' }}>🤱</span>
-                      <p>Nenhuma ordenha registrada.</p>
-                      <p style={{ fontSize: '0.78rem' }}>Use o card 🤱 na Home para registrar.</p>
-                    </div>
-                  ) : (
-                    <div className="historico-lista">
-                      {registrosOrdenha.map((r, i) => (
-                        <motion.div key={r.id} className="historico-item"
-                          initial={{ opacity: 0, x: -16 }} animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: i * 0.03 }}
-                        >
-                          <div className="historico-item-icone" style={{ fontSize: '1.2rem' }}>🤱</div>
-                          <div className="historico-item-info">
-                            <p className="historico-item-horario">{formatHora(r.horario)}</p>
-                            <p className="historico-item-data">
-                              {formatData(r.horario)}
-                              {r.lado ? ` · ${LADO_LABEL[r.lado]}` : ''}
-                              {r.duracao_min ? ` · ${r.duracao_min}min` : ''}
+                          <div className="historico-card-info">
+                            <p className="historico-card-tipo">
+                              {a.tipo === 'peito' ? 'Peito' : 'Mamadeira'}
+                              {a.tipo === 'peito' && a.lado && ` • ${a.lado}`}
+                              {a.duracao_min && ` • ${a.duracao_min} min`}
+                              {a.volume_ml && ` • ${a.volume_ml} ml`}
+                            </p>
+                            <p className="historico-card-hora">
+                              {formatData(a.horario)} • {formatHora(a.horario)}
                             </p>
                           </div>
-                          <div className="historico-item-direita">
-                            {r.volume_ml && (
-                              <span className="historico-badge historico-badge-roxo">
-                                {r.volume_ml}ml
-                              </span>
-                            )}
-                            <button id={`btn-editar-ordenha-${r.id}`} className="historico-btn-editar"
-                              onClick={() => setModalConfig({ modo: 'editar', categoria: 'ordenha', registro: r })}>
-                              <Pencil size={13} />
-                            </button>
-                          </div>
-                        </motion.div>
-                      ))}
-                    </div>
-                  )
-                )
-              )}
-            </motion.div>
-          </AnimatePresence>
+                          <button className="historico-card-btn-edit" aria-label="Editar">
+                            <Pencil size={15} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
 
-        </motion.div>
+                {/* Lista de registros de fralda */}
+                {(filtroCategoria === 'todos' || filtroCategoria === 'fralda') && (
+                  <div className="napper-records-group">
+                    <h4 className="napper-records-group-title">Fraldas</h4>
+                    {registrosFralda.length === 0 ? (
+                      <p className="historico-vazio">Nenhuma fralda registrada no período.</p>
+                    ) : (
+                      registrosFralda.slice(0, 15).map((f) => (
+                        <div
+                          key={f.id}
+                          className="historico-card"
+                          onClick={() => setModalConfig({ modo: 'editar', categoria: 'fralda', registro: f })}
+                        >
+                          <div className="historico-card-icon">🩲</div>
+                          <div className="historico-card-info">
+                            <p className="historico-card-tipo">
+                              {f.tipo === 'xixi' ? '💧 Xixi' : f.tipo === 'coco' ? '💩 Cocô' : '💧💩 Mista'}
+                            </p>
+                            <p className="historico-card-hora">
+                              {formatData(f.horario)} • {formatHora(f.horario)}
+                            </p>
+                            {f.observacao && <p className="historico-card-obs">{f.observacao}</p>}
+                          </div>
+                          <button className="historico-card-btn-edit" aria-label="Editar">
+                            <Pencil size={15} />
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        <div style={{ height: '5.5rem' }} />
       </div>
 
-      <AnimatePresence>
-        {modalConfig && (
-          <RegistroModal config={modalConfig} onFechar={() => setModalConfig(null)} onSalvo={aoSalvar} />
-        )}
-      </AnimatePresence>
+      {/* Modal de Edição de Registros */}
+      {modalConfig && (
+        <RegistroModal
+          config={modalConfig}
+          onFechar={() => setModalConfig(null)}
+          onSalvo={() => {
+            setModalConfig(null)
+            buscarDados()
+          }}
+        />
+      )}
 
+      {/* Barra Inferior com Central FAB (+) */}
       <BottomNav />
     </div>
   )

@@ -5,23 +5,23 @@ import type { EventoTimeline, RegistroSono } from '../types'
 interface Props {
   timeline: EventoTimeline[]
   sonoAtual: RegistroSono | null
+  ultimoSono: RegistroSono | null
 }
 
-// ── Geometria do relógio ───────────────────────────────────────────────────
-const CX = 130, CY = 130
-const R_BG    = 112   // anel de fundo (dia/noite)
-const R_SLEEP = 93    // anel das sonecas previstas
-const S_BG    = 18    // espessura anel de fundo
-const S_SLEEP = 12    // espessura anel de sonecas
-const R_DOT   = 107   // raio do ponto de hora atual
+// Dimensões e geometria (24h com 12:00 ao meio-dia no topo)
+const CX = 160
+const CY = 160
+const R_TRACK = 120
+const TRACK_WIDTH = 14
+const R_DOT = 120
 
-// Converte hora decimal → ângulo SVG (0h = topo, sentido horário)
+// Converte hora decimal (0..24) em ângulo (12h = topo / -90°)
 function timeToAngle(h: number): number {
-  return (h / 24) * 360 - 90
+  return ((h - 12) / 24) * 360 - 90
 }
 
 function polar(r: number, angleDeg: number) {
-  const rad = angleDeg * Math.PI / 180
+  const rad = (angleDeg * Math.PI) / 180
   return { x: CX + r * Math.cos(rad), y: CY + r * Math.sin(rad) }
 }
 
@@ -30,8 +30,8 @@ function arcPath(r: number, startH: number, endH: number): string {
   const a2 = timeToAngle(endH)
   const p1 = polar(r, a1)
   const p2 = polar(r, a2)
-  const spanH = ((endH - startH) + 24) % 24
-  const large = spanH > 12 ? 1 : 0
+  const span = ((endH - startH) % 24 + 24) % 24
+  const large = span > 12 ? 1 : 0
   return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${r} ${r} 0 ${large} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`
 }
 
@@ -45,177 +45,350 @@ function horasAgora(): number {
   return n.getHours() + n.getMinutes() / 60
 }
 
-// ── Marcadores de hora (a cada 3h: 0,3,6,9,12,15,18,21) ──────────────────
-const TICKS = [
-  { h: 0,  label: '0h' },
-  { h: 6,  label: '6h' },
-  { h: 12, label: '12h' },
-  { h: 18, label: '18h' },
-]
+function calcularTempoDecorrido(iso: string): string {
+  const diffMin = Math.floor((Date.now() - new Date(iso).getTime()) / 60_000)
+  if (diffMin < 1) return '< 1 min'
+  if (diffMin < 60) return `${diffMin} min`
+  const h = Math.floor(diffMin / 60)
+  const m = diffMin % 60
+  return m > 0 ? `${h}h ${m}min` : `${h}h`
+}
 
-export default function CircadianClock({ timeline, sonoAtual }: Props) {
+export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Props) {
   const [agora, setAgora] = useState(horasAgora())
+  const [, setTick] = useState(0)
 
   useEffect(() => {
-    const id = setInterval(() => setAgora(horasAgora()), 30_000)
+    const id = setInterval(() => {
+      setAgora(horasAgora())
+      setTick((t) => t + 1)
+    }, 30_000)
     return () => clearInterval(id)
   }, [])
 
   // Sonecas previstas da timeline
-  const sonecasPrevistas = useMemo(() =>
-    timeline.filter((e): e is Extract<EventoTimeline, { evento: 'soneca' }> => e.evento === 'soneca'),
+  const sonecasPrevistas = useMemo(
+    () => timeline.filter((e): e is Extract<EventoTimeline, { evento: 'soneca' }> => e.evento === 'soneca'),
     [timeline]
   )
 
-  // Ponto do horário atual
+  // Evento de acordar da manhã
+  const eventoAcordou = useMemo(
+    () => timeline.find((e): e is Extract<EventoTimeline, { evento: 'acordou' }> => e.evento === 'acordou'),
+    [timeline]
+  )
+
+  // Hora de dormir prevista da noite
+  const horaDormirPrevista = useMemo(
+    () => timeline.find((e): e is Extract<EventoTimeline, { evento: 'hora_de_dormir_prevista' }> => e.evento === 'hora_de_dormir_prevista'),
+    [timeline]
+  )
+
+  // Hora decimal que acordou
+  const horaAcordouDecimal = useMemo(() => {
+    if (ultimoSono?.fim) {
+      const d = new Date(ultimoSono.fim)
+      return d.getHours() + d.getMinutes() / 60
+    }
+    if (eventoAcordou) return parseHora(eventoAcordou.hora)
+    return 7 // padrão 07:00
+  }, [ultimoSono, eventoAcordou])
+
+  // Hora formatada que acordou
+  const horaAcordouStr = useMemo(() => {
+    if (ultimoSono?.fim) {
+      return new Date(ultimoSono.fim).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    }
+    if (eventoAcordou) return eventoAcordou.hora
+    return '07:00'
+  }, [ultimoSono, eventoAcordou])
+
+  // Ponto da hora atual
   const dotPos = polar(R_DOT, timeToAngle(agora))
 
-  // Sono atual (se dormindo): arco do início até agora
-  const sonoAtualH = sonoAtual
+  // Hora de dormir da noite (decimal)
+  const horaDormirDecimal = horaDormirPrevista ? parseHora(horaDormirPrevista.hora) : 20
+
+  // Estado e tempo decorrido para o centro grandão
+  const dormindo = sonoAtual !== null
+  const tempoExibido = dormindo
+    ? calcularTempoDecorrido(sonoAtual.inicio)
+    : ultimoSono?.fim
+    ? calcularTempoDecorrido(ultimoSono.fim)
+    : '< 1 min'
+
+  const horaInicioDormindoStr = dormindo
+    ? new Date(sonoAtual.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    : null
+
+  // Sono atual em andamento (arco do início até agora)
+  const sonoAtualH = dormindo
     ? parseHora(new Date(sonoAtual.inicio).toTimeString().slice(0, 5))
     : null
 
+  // Posição dos badges na borda do círculo
+  const badgeAcordouPos = polar(R_TRACK, timeToAngle(horaAcordouDecimal))
+  const badgeDormirPos = polar(R_TRACK, timeToAngle(horaDormirDecimal))
+
   return (
-    <div className="clock-wrap">
-      <svg viewBox="0 0 260 260" className="clock-svg">
-        <defs>
-          {/* Glow filter para o ponto atual */}
-          <filter id="glow">
-            <feGaussianBlur stdDeviation="3" result="blur" />
-            <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-          {/* Gradient dia */}
-          <linearGradient id="dayGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-            <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.5" />
-            <stop offset="100%" stopColor="#f97316" stopOpacity="0.4" />
-          </linearGradient>
-        </defs>
+    <div className="napper-clock-container">
+      <div className="napper-clock-box">
+        <svg viewBox="0 0 320 320" className="napper-clock-svg" aria-label="Relógio circadiano de 24 horas">
+          <defs>
+            {/* Glow neon do marcador da hora atual */}
+            <filter id="napperGlow" x="-20%" y="-20%" width="140%" height="140%">
+              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feMerge>
+                <feMergeNode in="blur" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
 
-        {/* ── Anel de fundo completo (cinza escuro) */}
-        <circle cx={CX} cy={CY} r={R_BG}
-          fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth={S_BG} />
+            {/* Gradiente do arco de dia */}
+            <linearGradient id="dayArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#f59e0b" stopOpacity="0.45" />
+              <stop offset="50%" stopColor="#fbbf24" stopOpacity="0.25" />
+              <stop offset="100%" stopColor="#f59e0b" stopOpacity="0.45" />
+            </linearGradient>
 
-        {/* ── Arco de NOITE (20h → 6h = 10h) */}
-        <path
-          d={arcPath(R_BG, 20, 6)}
-          fill="none"
-          stroke="#3730a3"
-          strokeWidth={S_BG}
-          strokeLinecap="round"
-          opacity={0.65}
-        />
+            {/* Gradiente do arco de noite */}
+            <linearGradient id="nightArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#4338ca" stopOpacity="0.5" />
+              <stop offset="100%" stopColor="#312e81" stopOpacity="0.3" />
+            </linearGradient>
 
-        {/* ── Arco de DIA (6h → 20h = 14h) */}
-        <path
-          d={arcPath(R_BG, 6, 20)}
-          fill="none"
-          stroke="#fbbf24"
-          strokeWidth={S_BG}
-          strokeLinecap="round"
-          opacity={0.45}
-        />
+            {/* Gradiente da soneca ativa */}
+            <linearGradient id="napArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="#8b5cf6" />
+              <stop offset="100%" stopColor="#c084fc" />
+            </linearGradient>
+          </defs>
 
-        {/* ── Marcadores de hora */}
-        {TICKS.map(({ h, label }) => {
-          const pos = polar(R_BG + S_BG / 2 + 10, timeToAngle(h))
-          return (
-            <text key={h} x={pos.x} y={pos.y}
-              textAnchor="middle" dominantBaseline="middle"
-              fontSize="9" fill="rgba(255,255,255,0.3)" fontFamily="Inter, sans-serif"
-            >{label}</text>
-          )
-        })}
-
-        {/* ── Traços de hora (a cada 3h) */}
-        {Array.from({ length: 8 }, (_, i) => i * 3).map((h) => {
-          const inner = polar(R_BG - S_BG / 2 - 1, timeToAngle(h))
-          const outer = polar(R_BG + S_BG / 2 + 1, timeToAngle(h))
-          return (
-            <line key={h} x1={inner.x} y1={inner.y} x2={outer.x} y2={outer.y}
-              stroke="rgba(255,255,255,0.15)" strokeWidth={1} />
-          )
-        })}
-
-        {/* ── Sono atual (arco do início até agora) */}
-        {sonoAtual && sonoAtualH !== null && (
-          <path
-            d={arcPath(R_BG, sonoAtualH, agora)}
+          {/* 1. Anel de trilha base completo */}
+          <circle
+            cx={CX}
+            cy={CY}
+            r={R_TRACK}
             fill="none"
-            stroke="#8b5cf6"
-            strokeWidth={S_BG}
-            strokeLinecap="round"
-            opacity={0.85}
+            stroke="rgba(255, 255, 255, 0.05)"
+            strokeWidth={TRACK_WIDTH}
           />
-        )}
 
-        {/* ── Anel interno: sonecas previstas */}
-        {sonecasPrevistas.map((s, i) => {
-          const startH = parseHora(s.horaInicioPrevista)
-          const endH   = startH + s.duracaoPrevistaMin / 60
-          const isNext = i === 0
-          return (
+          {/* 2. Setor Noturno (aprox. 20h às 07h) */}
+          <path
+            d={arcPath(R_TRACK, horaDormirDecimal, horaAcordouDecimal)}
+            fill="none"
+            stroke="url(#nightArcGrad)"
+            strokeWidth={TRACK_WIDTH}
+            strokeLinecap="round"
+          />
+
+          {/* 3. Setor Diurno (07h às 20h) */}
+          <path
+            d={arcPath(R_TRACK, horaAcordouDecimal, horaDormirDecimal)}
+            fill="none"
+            stroke="url(#dayArcGrad)"
+            strokeWidth={TRACK_WIDTH}
+            strokeLinecap="round"
+          />
+
+          {/* 4. Ticks de 3 em 3 horas (12h no topo, 0h na base) */}
+          {[12, 15, 18, 21, 0, 3, 6, 9].map((h) => {
+            const posInner = polar(R_TRACK - TRACK_WIDTH / 2 - 2, timeToAngle(h))
+            const posOuter = polar(R_TRACK + TRACK_WIDTH / 2 + 2, timeToAngle(h))
+            const posLabel = polar(R_TRACK + TRACK_WIDTH / 2 + 13, timeToAngle(h))
+            return (
+              <g key={h}>
+                <line
+                  x1={posInner.x}
+                  y1={posInner.y}
+                  x2={posOuter.x}
+                  y2={posOuter.y}
+                  stroke="rgba(255, 255, 255, 0.18)"
+                  strokeWidth={1.5}
+                />
+                <text
+                  x={posLabel.x}
+                  y={posLabel.y}
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fontSize="8.5"
+                  fontWeight="500"
+                  fill="rgba(255, 255, 255, 0.35)"
+                  fontFamily="'Outfit', -apple-system, sans-serif"
+                >
+                  {h === 12 ? '12h' : h === 0 ? '0h' : `${h}h`}
+                </text>
+              </g>
+            )
+          })}
+
+          {/* 5. Sonecas previstas no anel (blocos lilás estilo Napper) */}
+          {sonecasPrevistas.map((s, idx) => {
+            const startH = parseHora(s.horaInicioPrevista)
+            const endH = startH + s.duracaoPrevistaMin / 60
+            const isNext = idx === 0
+            const midH = startH + s.duracaoPrevistaMin / 120
+            const badgePos = polar(R_TRACK, timeToAngle(midH))
+
+            return (
+              <g key={idx}>
+                <motion.path
+                  d={arcPath(R_TRACK, startH, endH)}
+                  fill="none"
+                  stroke={isNext ? '#a78bfa' : '#7c3aed'}
+                  strokeWidth={TRACK_WIDTH + (isNext ? 4 : 2)}
+                  strokeLinecap="round"
+                  strokeDasharray={isNext ? 'none' : '4 3'}
+                  opacity={isNext ? 0.95 : 0.65}
+                  initial={{ pathLength: 0 }}
+                  animate={{ pathLength: 1 }}
+                  transition={{ duration: 0.9, delay: idx * 0.15 }}
+                />
+
+                {/* Badge/Pill flutuante da soneca com horário */}
+                <g transform={`translate(${badgePos.x}, ${badgePos.y})`}>
+                  <rect
+                    x={-28}
+                    y={-10}
+                    width={56}
+                    height={20}
+                    rx={10}
+                    fill="#1e1b4b"
+                    stroke="#a78bfa"
+                    strokeWidth={1.2}
+                  />
+                  <text
+                    x={0}
+                    y={3.5}
+                    textAnchor="middle"
+                    fill="#e0e7ff"
+                    fontSize="7.5"
+                    fontWeight="600"
+                    fontFamily="'Outfit', sans-serif"
+                  >
+                    ⛅ {s.horaInicioPrevista}
+                  </text>
+                </g>
+              </g>
+            )
+          })}
+
+          {/* 6. Sono atual em andamento (se estiver dormindo) */}
+          {dormindo && sonoAtualH !== null && (
             <motion.path
-              key={i}
-              d={arcPath(R_SLEEP, startH, endH)}
+              d={arcPath(R_TRACK, sonoAtualH, agora)}
               fill="none"
-              stroke={isNext ? '#a78bfa' : '#6d28d9'}
-              strokeWidth={isNext ? S_SLEEP : S_SLEEP - 2}
+              stroke="url(#napArcGrad)"
+              strokeWidth={TRACK_WIDTH + 6}
               strokeLinecap="round"
-              opacity={isNext ? 0.9 : 0.45}
-              initial={{ pathLength: 0 }}
-              animate={{ pathLength: 1 }}
-              transition={{ duration: 0.8, delay: i * 0.15 }}
+              initial={{ opacity: 0.7 }}
+              animate={{ opacity: [0.75, 1, 0.75] }}
+              transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
             />
-          )
-        })}
+          )}
 
-        {/* ── Círculo central */}
-        <circle cx={CX} cy={CY} r={74}
-          fill="rgba(10,10,20,0.7)"
-          stroke="rgba(139,92,246,0.2)"
-          strokeWidth={1}
-        />
+          {/* 7. Badge Acordou (Sol dourado brilhante) */}
+          <g transform={`translate(${badgeAcordouPos.x}, ${badgeAcordouPos.y})`}>
+            <circle r={14} fill="#271c08" stroke="#fbbf24" strokeWidth={1.8} />
+            <circle r={11} fill="#f59e0b" opacity={0.3} />
+            <text x={0} y={4} textAnchor="middle" fontSize="11">
+              ☀️
+            </text>
+            {/* Horário abaixo do ícone */}
+            <text
+              x={0}
+              y={24}
+              textAnchor="middle"
+              fill="#fbbf24"
+              fontSize="8.5"
+              fontWeight="700"
+              fontFamily="'Outfit', sans-serif"
+            >
+              {horaAcordouStr}
+            </text>
+          </g>
 
-        {/* ── Ponto do horário atual */}
-        <motion.circle
-          cx={dotPos.x} cy={dotPos.y} r={7}
-          fill="white"
-          filter="url(#glow)"
-          animate={{ r: [6, 8, 6] }}
-          transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
-        />
-        {/* Linha do centro ao ponto */}
-        <line x1={CX} y1={CY} x2={dotPos.x} y2={dotPos.y}
-          stroke="rgba(255,255,255,0.15)" strokeWidth={1} />
+          {/* 8. Badge Hora de Dormir da Noite (Pôr do sol acolhedor) */}
+          <g transform={`translate(${badgeDormirPos.x}, ${badgeDormirPos.y})`}>
+            <circle r={14} fill="#23142e" stroke="#f97316" strokeWidth={1.8} />
+            <circle r={11} fill="#ea580c" opacity={0.3} />
+            <text x={0} y={4} textAnchor="middle" fontSize="11">
+              🌅
+            </text>
+            <text
+              x={0}
+              y={24}
+              textAnchor="middle"
+              fill="#fb923c"
+              fontSize="8.5"
+              fontWeight="700"
+              fontFamily="'Outfit', sans-serif"
+            >
+              {horaDormirPrevista ? horaDormirPrevista.hora : '20:00'}
+            </text>
+          </g>
 
-        {/* ── Texto central: estado */}
-        <text x={CX} y={CY - 14} textAnchor="middle"
-          fontSize="28" dominantBaseline="middle">
-          {sonoAtual ? '🌙' : '☀️'}
-        </text>
-        <text x={CX} y={CY + 12} textAnchor="middle"
-          fontSize="11" fill={sonoAtual ? '#a78bfa' : '#fbbf24'}
-          fontFamily="Inter, sans-serif" fontWeight="600">
-          {sonoAtual ? 'Dormindo' : 'Acordada'}
-        </text>
-        <text x={CX} y={CY + 28} textAnchor="middle"
-          fontSize="9" fill="rgba(255,255,255,0.4)"
-          fontFamily="Inter, sans-serif">
-          agora {String(Math.floor(agora)).padStart(2, '0')}:{String(Math.round((agora % 1) * 60)).padStart(2, '0')}
-        </text>
-      </svg>
+          {/* 9. Marcador da Hora Atual (Ponto pulsante neon) */}
+          <motion.circle
+            cx={dotPos.x}
+            cy={dotPos.y}
+            r={8}
+            fill="#ffffff"
+            stroke="#a78bfa"
+            strokeWidth={3}
+            filter="url(#napperGlow)"
+            animate={{ scale: [1, 1.25, 1] }}
+            transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+          />
 
-      {/* Legenda */}
-      <div className="clock-legenda">
-        <span className="clock-leg-item">
-          <span className="clock-leg-dot" style={{ background: '#fbbf24' }} />Dia
-        </span>
-        <span className="clock-leg-item">
-          <span className="clock-leg-dot" style={{ background: '#3730a3' }} />Noite
-        </span>
-        <span className="clock-leg-item">
-          <span className="clock-leg-dot" style={{ background: '#a78bfa' }} />Soneca prevista
-        </span>
+          {/* 10. Círculo do miolo central com fundo translúcido cósmico */}
+          <circle
+            cx={CX}
+            cy={CY}
+            r={76}
+            fill="radial-gradient(circle, rgba(23, 21, 46, 0.9) 0%, rgba(13, 12, 29, 0.95) 100%)"
+            stroke="rgba(167, 139, 250, 0.15)"
+            strokeWidth={1.5}
+          />
+        </svg>
+
+        {/* Informação Grandona Centralizada em HTML (Napper UX) */}
+        <div className="napper-center-content">
+          <p className="napper-center-label">
+            {dormindo ? 'Dormindo há' : 'Acordada por'}
+          </p>
+          <motion.h2
+            key={tempoExibido}
+            className="napper-center-time"
+            initial={{ scale: 0.9, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            transition={{ duration: 0.3 }}
+          >
+            {tempoExibido}
+          </motion.h2>
+          <p className="napper-center-sub">
+            {dormindo
+              ? `desde as ${horaInicioDormindoStr}`
+              : `acordou às ${horaAcordouStr}`}
+          </p>
+        </div>
+      </div>
+
+      {/* Mini Legenda Discreta */}
+      <div className="napper-clock-legend">
+        <div className="legend-chip">
+          <span className="legend-dot dot-sun" />
+          <span>Dia</span>
+        </div>
+        <div className="legend-chip">
+          <span className="legend-dot dot-nap" />
+          <span>Sonecas</span>
+        </div>
+        <div className="legend-chip">
+          <span className="legend-dot dot-night" />
+          <span>Noite</span>
+        </div>
       </div>
     </div>
   )

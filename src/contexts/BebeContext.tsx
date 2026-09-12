@@ -14,12 +14,13 @@ interface BebeContextType {
   bebeAtivo: Bebe | null
   bebes: Bebe[]
   sonoAtual: RegistroSono | null
+  ultimoSono: RegistroSono | null
   previsaoVersion: number
   carregandoBebe: boolean
   realtimeConectado: boolean
 
-  registrarDormiu: () => Promise<void>
-  registrarAcordou: () => Promise<void>
+  registrarDormiu: (opcoes?: { tipo?: 'soneca' | 'noite'; como?: string; dificuldade?: string; observacao?: string; horarioInicio?: string }) => Promise<void>
+  registrarAcordou: (opcoes?: { como_acordou?: string; humor?: string; observacao?: string; horarioFim?: string }) => Promise<void>
   selecionarBebe: (id: string) => void
   recarregarBebe: () => Promise<void>
 }
@@ -32,6 +33,7 @@ export function BebeProvider({ children }: { children: ReactNode }) {
   const [bebes, setBebes] = useState<Bebe[]>([])
   const [bebeAtivo, setBebeAtivo] = useState<Bebe | null>(null)
   const [sonoAtual, setSonoAtual] = useState<RegistroSono | null>(null)
+  const [ultimoSono, setUltimoSono] = useState<RegistroSono | null>(null)
   const [previsaoVersion, setPrevisaoVersion] = useState(0)
   const [carregandoBebe, setCarregandoBebe] = useState(true)
   const [realtimeConectado, setRealtimeConectado] = useState(false)
@@ -55,7 +57,7 @@ export function BebeProvider({ children }: { children: ReactNode }) {
 
   // Carrega o registro de sono ativo (fim === null) para o bebê ativo
   const carregarSonoAtual = useCallback(async (bebeId: string) => {
-    const { data } = await supabase
+    const { data: aberto } = await supabase
       .from('sono')
       .select('*')
       .eq('bebe_id', bebeId)
@@ -64,7 +66,18 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       .limit(1)
       .maybeSingle()
 
-    setSonoAtual(data ?? null)
+    setSonoAtual(aberto ?? null)
+
+    const { data: fechado } = await supabase
+      .from('sono')
+      .select('*')
+      .eq('bebe_id', bebeId)
+      .not('fim', 'is', null)
+      .order('fim', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+
+    setUltimoSono(fechado ?? null)
   }, [])
 
   const recarregarBebe = useCallback(async () => {
@@ -168,10 +181,10 @@ export function BebeProvider({ children }: { children: ReactNode }) {
   // -----------------------------------------------------------------------
   // AÇÃO: bebê dormiu — fecha qualquer sono anterior e abre novo registro
   // -----------------------------------------------------------------------
-  const registrarDormiu = useCallback(async () => {
+  const registrarDormiu = useCallback(async (opcoes?: { tipo?: 'soneca' | 'noite'; como?: string; dificuldade?: string; observacao?: string; horarioInicio?: string }) => {
     if (!bebeAtivo || !user) return
 
-    const agora = new Date().toISOString()
+    const agora = opcoes?.horarioInicio || new Date().toISOString()
 
     // Garante que não fique nenhum sono anterior aberto para este bebê
     await supabase
@@ -180,13 +193,18 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       .eq('bebe_id', bebeAtivo.id)
       .is('fim', null)
 
-    await supabase.from('sono').insert({
+    const payload: Record<string, unknown> = {
       bebe_id: bebeAtivo.id,
       inicio: agora,
       fim: null,
-      tipo: 'soneca',
+      tipo: opcoes?.tipo || 'soneca',
       registrado_por: user.id,
-    })
+    }
+    if (opcoes?.como) payload.como = opcoes.como
+    if (opcoes?.dificuldade) payload.dificuldade = opcoes.dificuldade
+    if (opcoes?.observacao) payload.observacao = opcoes.observacao
+
+    await supabase.from('sono').insert(payload)
 
     // Recarrega para atualizar sonoAtual
     await carregarSonoAtual(bebeAtivo.id)
@@ -196,17 +214,22 @@ export function BebeProvider({ children }: { children: ReactNode }) {
   // -----------------------------------------------------------------------
   // AÇÃO: bebê acordou — fecha TODOS os registros abertos deste bebê
   // -----------------------------------------------------------------------
-  const registrarAcordou = useCallback(async () => {
+  const registrarAcordou = useCallback(async (opcoes?: { como_acordou?: string; humor?: string; observacao?: string; horarioFim?: string }) => {
     if (!bebeAtivo || !user) return
 
-    const agora = new Date().toISOString()
+    const agora = opcoes?.horarioFim || new Date().toISOString()
     const inicioSono = sonoAtual?.inicio ?? agora
     const tipoSono = sonoAtual?.tipo ?? 'soneca'
+
+    const updatePayload: Record<string, unknown> = { fim: agora }
+    if (opcoes?.como_acordou) updatePayload.como_acordou = opcoes.como_acordou
+    if (opcoes?.humor) updatePayload.humor = opcoes.humor
+    if (opcoes?.observacao) updatePayload.observacao = opcoes.observacao
 
     // 1. Fecha com segurança TODOS os registros abertos deste bebê no banco
     await supabase
       .from('sono')
-      .update({ fim: agora })
+      .update(updatePayload)
       .eq('bebe_id', bebeAtivo.id)
       .is('fim', null)
 
@@ -245,6 +268,7 @@ export function BebeProvider({ children }: { children: ReactNode }) {
         bebeAtivo,
         bebes,
         sonoAtual,
+        ultimoSono,
         previsaoVersion,
         carregandoBebe,
         realtimeConectado,

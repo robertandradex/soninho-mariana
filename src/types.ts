@@ -33,6 +33,11 @@ export interface RegistroSono {
   fim: string | null // null = bebê ainda dormindo
   tipo: 'soneca' | 'noite'
   onde: string | null
+  como?: string | null
+  humor?: string | null
+  como_acordou?: string | null
+  dificuldade?: string | null
+  observacao?: string | null
   registrado_por: string
   criado_em: string
 }

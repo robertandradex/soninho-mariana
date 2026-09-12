@@ -1,20 +1,83 @@
+import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Home, BarChart2, Lightbulb, User, CalendarDays } from 'lucide-react'
+import { Home, BarChart2, Lightbulb, CalendarDays, Plus } from 'lucide-react'
 import { motion } from 'framer-motion'
-
-const itens = [
-  { to: '/',         icon: Home,         label: 'Home',      id: 'nav-home'      },
-  { to: '/historico',icon: BarChart2,     label: 'Histórico',  id: 'nav-historico'  },
-  { to: '/insights', icon: Lightbulb,     label: 'Insights',  id: 'nav-insights'  },
-  { to: '/familia',  icon: CalendarDays,  label: 'Família',   id: 'nav-familia'   },
-  { to: '/perfil',   icon: User,          label: 'Perfil',    id: 'nav-perfil'    },
-]
+import AcoesDrawer from './AcoesDrawer'
+import type { AcaoNapper } from './AcoesDrawer'
+import RegistroModal from './RegistroModal'
+import type { TipoModal } from './RegistroModal'
+import { useBebe } from '../contexts/BebeContext'
 
 export default function BottomNav() {
+  const { sonoAtual, ultimoSono, recarregarBebe } = useBebe()
+  const [drawerAberto, setDrawerAberto] = useState(false)
+  const [modalConfig, setModalConfig] = useState<TipoModal | null>(null)
+
+  const dormindo = sonoAtual !== null
+
+  const calcularTempoEstado = () => {
+    if (dormindo && sonoAtual) {
+      const diff = Math.floor((Date.now() - new Date(sonoAtual.inicio).getTime()) / 60_000)
+      return diff < 1 ? '< 1 min' : diff < 60 ? `${diff} min` : `${Math.floor(diff / 60)}h ${diff % 60}m`
+    }
+    if (ultimoSono?.fim) {
+      const diff = Math.floor((Date.now() - new Date(ultimoSono.fim).getTime()) / 60_000)
+      return diff < 1 ? '< 1 min' : diff < 60 ? `${diff} min` : `${Math.floor(diff / 60)}h ${diff % 60}m`
+    }
+    return 'Acordada'
+  }
+
+  const handleAcaoNapper = async (acao: AcaoNapper) => {
+    switch (acao) {
+      case 'acordou':
+        // Abre modal para confirmar acordar com humor e motivo, ou acorda direto se preferir
+        setModalConfig({ modo: 'acordar' })
+        break
+
+      case 'soneca':
+        // Abre modal de sono modo criar com tipo 'soneca'
+        setModalConfig({ modo: 'criar', categoria: 'sono', subTipo: 'soneca' })
+        break
+
+      case 'noite':
+        // Abre modal de sono modo criar com tipo 'noite'
+        setModalConfig({ modo: 'criar', categoria: 'sono', subTipo: 'noite' })
+        break
+
+      case 'despertar_noturno':
+        setModalConfig({ modo: 'criar', categoria: 'sono', subTipo: 'despertar' })
+        break
+
+      case 'mamadeira':
+        setModalConfig({ modo: 'criar', categoria: 'alimentacao', subTipo: 'mamadeira' })
+        break
+
+      case 'amamentacao':
+        setModalConfig({ modo: 'criar', categoria: 'alimentacao', subTipo: 'peito' })
+        break
+
+      case 'ordenha':
+        setModalConfig({ modo: 'criar', categoria: 'ordenha' })
+        break
+
+      case 'fralda':
+        setModalConfig({ modo: 'criar', categoria: 'fralda' })
+        break
+
+      case 'solidos':
+      case 'temperatura':
+      case 'medicamento':
+        // Abre modal rápido de fralda/observação ou saúde
+        setModalConfig({ modo: 'criar', categoria: 'fralda', subTipo: acao })
+        break
+    }
+  }
+
   return (
-    <nav className="bottom-nav" role="navigation" aria-label="Menu principal">
-      {itens.map(({ to, icon: Icon, label, id }) => (
-        <NavLink key={to} to={to} end={to === '/'} id={id} className="bottom-nav-item">
+    <>
+      <nav className="bottom-nav napper-bottom-nav" role="navigation" aria-label="Menu principal">
+        {/* 1. Home */}
+        <NavLink to="/" end className="bottom-nav-item" id="nav-home">
           {({ isActive }) => (
             <div className="bottom-nav-inner">
               {isActive && (
@@ -24,17 +87,98 @@ export default function BottomNav() {
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 />
               )}
-              <Icon
-                size={22}
-                className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`}
-              />
-              <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>
-                {label}
-              </span>
+              <Home size={22} className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`} />
+              <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Home</span>
             </div>
           )}
         </NavLink>
-      ))}
-    </nav>
+
+        {/* 2. Tendências & Estatísticas (Histórico com UX Napper) */}
+        <NavLink to="/historico" className="bottom-nav-item" id="nav-historico">
+          {({ isActive }) => (
+            <div className="bottom-nav-inner">
+              {isActive && (
+                <motion.div
+                  className="bottom-nav-indicator"
+                  layoutId="bottom-nav-indicator"
+                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                />
+              )}
+              <BarChart2 size={22} className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`} />
+              <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Tendências</span>
+            </div>
+          )}
+        </NavLink>
+
+        {/* 3. BOTÃO CENTRAL ELEVADO (+) ESTILO NAPPER */}
+        <div className="bottom-nav-fab-wrap">
+          <motion.button
+            id="btn-napper-fab"
+            className="bottom-nav-fab"
+            onClick={() => setDrawerAberto(true)}
+            whileTap={{ scale: 0.9 }}
+            whileHover={{ scale: 1.06 }}
+            aria-label="Registrar atividade rápida"
+          >
+            <Plus size={26} strokeWidth={2.8} />
+          </motion.button>
+        </div>
+
+        {/* 4. Insights (Saltos de desenvolvimento) */}
+        <NavLink to="/insights" className="bottom-nav-item" id="nav-insights">
+          {({ isActive }) => (
+            <div className="bottom-nav-inner">
+              {isActive && (
+                <motion.div
+                  className="bottom-nav-indicator"
+                  layoutId="bottom-nav-indicator"
+                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                />
+              )}
+              <Lightbulb size={22} className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`} />
+              <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Insights</span>
+            </div>
+          )}
+        </NavLink>
+
+        {/* 5. Família & Agenda */}
+        <NavLink to="/familia" className="bottom-nav-item" id="nav-familia">
+          {({ isActive }) => (
+            <div className="bottom-nav-inner">
+              {isActive && (
+                <motion.div
+                  className="bottom-nav-indicator"
+                  layoutId="bottom-nav-indicator"
+                  transition={{ type: 'spring', stiffness: 380, damping: 30 }}
+                />
+              )}
+              <CalendarDays size={22} className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`} />
+              <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Família</span>
+            </div>
+          )}
+        </NavLink>
+      </nav>
+
+      {/* Drawer de Ações 3x4 do Napper */}
+      <AcoesDrawer
+        aberto={drawerAberto}
+        onFechar={() => setDrawerAberto(false)}
+        onSelecionarAcao={handleAcaoNapper}
+        dormindo={dormindo}
+        tempoEstadoStr={calcularTempoEstado()}
+      />
+
+      {/* Modal de Registro com Contexto Napper */}
+      {modalConfig && (
+        <RegistroModal
+          config={modalConfig}
+          onFechar={() => setModalConfig(null)}
+          onSalvo={() => {
+            setModalConfig(null)
+            recarregarBebe()
+          }}
+        />
+      )}
+    </>
   )
 }

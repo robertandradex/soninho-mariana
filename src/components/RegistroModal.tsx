@@ -4,17 +4,21 @@ import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 import type { RegistroSono, RegistroAmamentacao, RegistroFralda, RegistroOrdenha } from '../types'
-import { X, Check, Trash2, Clock } from 'lucide-react'
+import { X, Check, Trash2 } from 'lucide-react'
 
 // -----------------------------------------------------------------------
 // Tipos suportados pelo modal
 // -----------------------------------------------------------------------
 export type TipoModal =
-  | { modo: 'criar'; categoria: 'alimentacao' | 'fralda' | 'ordenha' }
-  | { modo: 'editar'; categoria: 'sono';        registro: RegistroSono }
+  | { modo: 'criar'; categoria: 'alimentacao'; subTipo?: 'mamadeira' | 'peito' }
+  | { modo: 'criar'; categoria: 'fralda'; subTipo?: string }
+  | { modo: 'criar'; categoria: 'ordenha' }
+  | { modo: 'criar'; categoria: 'sono'; subTipo?: 'soneca' | 'noite' | 'despertar' }
+  | { modo: 'acordar'; registro?: RegistroSono }
+  | { modo: 'editar'; categoria: 'sono'; registro: RegistroSono }
   | { modo: 'editar'; categoria: 'amamentacao'; registro: RegistroAmamentacao }
-  | { modo: 'editar'; categoria: 'fralda';      registro: RegistroFralda }
-  | { modo: 'editar'; categoria: 'ordenha';     registro: RegistroOrdenha }
+  | { modo: 'editar'; categoria: 'fralda'; registro: RegistroFralda }
+  | { modo: 'editar'; categoria: 'ordenha'; registro: RegistroOrdenha }
 
 interface RegistroModalProps {
   config: TipoModal
@@ -33,160 +37,294 @@ function toLocalDatetime(iso: string) {
 }
 
 export default function RegistroModal({ config, onFechar, onSalvo }: RegistroModalProps) {
-  const { bebeAtivo } = useBebe()
+  const { bebeAtivo, registrarDormiu, registrarAcordou } = useBebe()
   const { user } = useAuth()
   const [loading, setLoading] = useState(false)
   const [confirmandoDelete, setConfirmandoDelete] = useState(false)
   const [sucesso, setSucesso] = useState('')
 
-  // --- tipo de alimentação (quando criar) ---
-  const [tipoAlim, setTipoAlim] = useState<'mamadeira' | 'peito'>('mamadeira')
+  // --- horários ---
+  const [horario, setHorario] = useState(toDatetimeLocal(new Date()))
+  const [sonoInicio, setSonoInicio] = useState(toDatetimeLocal(new Date()))
+  const [sonoFim, setSonoFim] = useState('')
+  const [sonoTipo, setSonoTipo] = useState<'soneca' | 'noite'>('soneca')
 
-  // --- campos de amamentação (peito) ---
+  // --- contexto de sono estilo Napper ---
+  const [sonoComo, setSonoComo] = useState<string>('berco')
+  const [sonoDificuldade, setSonoDificuldade] = useState<string>('normal')
+  const [sonoComoAcordou, setSonoComoAcordou] = useState<string>('natural')
+  const [sonoHumor, setSonoHumor] = useState<string>('bom_humor')
+  const [observacao, setObservacao] = useState<string>('')
+
+  // --- campos de alimentação ---
+  const [tipoAlim, setTipoAlim] = useState<'mamadeira' | 'peito'>('mamadeira')
   const [lado, setLado] = useState<'esquerdo' | 'direito' | 'ambos'>('esquerdo')
   const [duracaoMin, setDuracaoMin] = useState('')
-
-  // --- campos de mamadeira ---
   const [volumeMl, setVolumeMl] = useState('')
   const [origemMamadeira, setOrigemMamadeira] = useState<'formula' | 'ordenhado'>('formula')
-
-  // --- horário do registro (alimentação e fralda) ---
-  const [horario, setHorario] = useState(toDatetimeLocal(new Date()))
 
   // --- campos de fralda ---
   const [tipoFralda, setTipoFralda] = useState<'xixi' | 'coco' | 'ambos'>('xixi')
 
   // --- campos de ordenha ---
   const [ordVolume, setOrdVolume] = useState('')
-  const [ordLado, setOrdLado]     = useState<'esquerdo' | 'direito' | 'ambos'>('ambos')
+  const [ordLado, setOrdLado] = useState<'esquerdo' | 'direito' | 'ambos'>('ambos')
   const [ordDuracao, setOrdDuracao] = useState('')
 
-  // --- campos de sono (edição) ---
-  const [sonoInicio, setSonoInicio] = useState('')
-  const [sonoFim, setSonoFim] = useState('')
-  const [sonoTipo, setSonoTipo] = useState<'soneca' | 'noite'>('soneca')
-  const [sonoOnde, setSonoOnde] = useState('')
-
-  // Preenche campos ao editar
+  // Preenche campos de acordo com a configuração
   useEffect(() => {
+    if (config.modo === 'criar') {
+      if (config.categoria === 'alimentacao' && config.subTipo) {
+        setTipoAlim(config.subTipo)
+      }
+      if (config.categoria === 'sono' && config.subTipo) {
+        setSonoTipo(config.subTipo === 'noite' ? 'noite' : 'soneca')
+      }
+    }
+
+    if (config.modo === 'acordar') {
+      setHorario(toDatetimeLocal(new Date()))
+    }
+
     if (config.modo === 'editar') {
       if (config.categoria === 'sono') {
         const r = config.registro
         setSonoInicio(toLocalDatetime(r.inicio))
         setSonoFim(r.fim ? toLocalDatetime(r.fim) : '')
         setSonoTipo(r.tipo)
-        setSonoOnde(r.onde ?? '')
+        setSonoComo(r.como || r.onde || 'berco')
+        setSonoDificuldade(r.dificuldade || 'normal')
+        setSonoComoAcordou(r.como_acordou || 'natural')
+        setSonoHumor(r.humor || 'bom_humor')
+        setObservacao(r.observacao || '')
       }
       if (config.categoria === 'amamentacao') {
         const r = config.registro
-        setTipoAlim(r.tipo === 'peito' ? 'peito' : 'mamadeira')
-        setLado((r.lado as 'esquerdo' | 'direito' | 'ambos') ?? 'esquerdo')
-        setDuracaoMin(r.duracao_min?.toString() ?? '')
-        setVolumeMl(r.volume_ml?.toString() ?? '')
-        setOrigemMamadeira((r.origem as 'formula' | 'ordenhado') ?? 'formula')
+        setTipoAlim(r.tipo)
+        setLado(r.lado ?? 'esquerdo')
+        setDuracaoMin(r.duracao_min ? String(r.duracao_min) : '')
+        setVolumeMl(r.volume_ml ? String(r.volume_ml) : '')
+        setOrigemMamadeira(r.origem ?? 'formula')
         setHorario(toLocalDatetime(r.horario))
       }
       if (config.categoria === 'fralda') {
         const r = config.registro
         setTipoFralda(r.tipo)
         setHorario(toLocalDatetime(r.horario))
+        setObservacao(r.observacao ?? '')
       }
       if (config.categoria === 'ordenha') {
         const r = config.registro
-        setOrdVolume(r.volume_ml?.toString() ?? '')
-        setOrdLado((r.lado as 'esquerdo' | 'direito' | 'ambos') ?? 'ambos')
-        setOrdDuracao(r.duracao_min?.toString() ?? '')
+        setOrdVolume(r.volume_ml ? String(r.volume_ml) : '')
+        setOrdLado(r.lado ?? 'ambos')
+        setOrdDuracao(r.duracao_min ? String(r.duracao_min) : '')
         setHorario(toLocalDatetime(r.horario))
+        setObservacao(r.observacao ?? '')
       }
-    }
-    // Reseta horário para agora ao abrir modal de criar
-    if (config.modo === 'criar') {
-      setHorario(toDatetimeLocal(new Date()))
     }
   }, [config])
 
-  const titulo = () => {
-    if (config.modo === 'criar') {
-      if (config.categoria === 'alimentacao') return '🍼 Registrar Alimentação'
-      if (config.categoria === 'fralda')      return '💧 Registrar Fralda'
-      if (config.categoria === 'ordenha')     return '🤱 Registrar Ordenha'
-    }
-    if (config.modo === 'editar') {
-      if (config.categoria === 'sono')        return '🌙 Editar Sono'
-      if (config.categoria === 'amamentacao') return '✏️ Editar Alimentação'
-      if (config.categoria === 'fralda')      return '✏️ Editar Fralda'
-      if (config.categoria === 'ordenha')     return '✏️ Editar Ordenha'
-    }
-    return 'Registro'
+  // Ajuste rápido de minutos (Nudge estilo Napper)
+  const ajustarMinutos = (deltaMin: number, target: 'horario' | 'inicio' | 'fim' = 'horario') => {
+    let baseStr = horario
+    if (target === 'inicio') baseStr = sonoInicio
+    if (target === 'fim') baseStr = sonoFim || toDatetimeLocal(new Date())
+
+    const d = new Date(baseStr)
+    d.setMinutes(d.getMinutes() + deltaMin)
+    const novoValor = toDatetimeLocal(d)
+
+    if (target === 'horario') setHorario(novoValor)
+    if (target === 'inicio') setSonoInicio(novoValor)
+    if (target === 'fim') setSonoFim(novoValor)
   }
 
+  const resetarAgora = (target: 'horario' | 'inicio' | 'fim' = 'horario') => {
+    const agora = toDatetimeLocal(new Date())
+    if (target === 'horario') setHorario(agora)
+    if (target === 'inicio') setSonoInicio(agora)
+    if (target === 'fim') setSonoFim(agora)
+  }
+
+  // Ação de Salvar / Registrar
   const salvar = async () => {
     if (!bebeAtivo || !user) return
     setLoading(true)
 
     try {
-      const horarioISO = new Date(horario).toISOString()
+      // 1. MODO ACORDAR (Finaliza sono ativo com contexto)
+      if (config.modo === 'acordar') {
+        const fimIso = new Date(horario).toISOString()
+        await registrarAcordou({
+          horarioFim: fimIso,
+          como_acordou: sonoComoAcordou,
+          humor: sonoHumor,
+          observacao: observacao || undefined,
+        })
+        setSucesso('Registro salvo!')
+        setTimeout(onSalvo, 800)
+        return
+      }
 
+      // 2. MODO CRIAR
       if (config.modo === 'criar') {
+        if (config.categoria === 'sono') {
+          const inicioIso = new Date(sonoInicio).toISOString()
+          const fimIso = sonoFim ? new Date(sonoFim).toISOString() : null
+
+          // Se tem fim preenchido, insere sono completo fechado
+          if (fimIso) {
+            await supabase.from('sono').insert({
+              bebe_id: bebeAtivo.id,
+              inicio: inicioIso,
+              fim: fimIso,
+              tipo: sonoTipo,
+              onde: sonoComo,
+              como: sonoComo,
+              dificuldade: sonoDificuldade,
+              como_acordou: sonoComoAcordou,
+              humor: sonoHumor,
+              observacao: observacao || null,
+              registrado_por: user.id,
+            })
+          } else {
+            // Abre novo sono em andamento usando o contexto
+            await registrarDormiu({
+              tipo: sonoTipo,
+              como: sonoComo,
+              dificuldade: sonoDificuldade,
+              observacao: observacao || undefined,
+              horarioInicio: inicioIso,
+            })
+          }
+        }
+
         if (config.categoria === 'alimentacao') {
-          await supabase.from('amamentacao').insert({
+          const payload: Record<string, unknown> = {
             bebe_id: bebeAtivo.id,
             tipo: tipoAlim,
-            lado: tipoAlim === 'peito' ? lado : null,
-            duracao_min: tipoAlim === 'peito' && duracaoMin ? parseInt(duracaoMin) : null,
-            volume_ml: tipoAlim === 'mamadeira' && volumeMl ? parseFloat(volumeMl) : null,
-            origem: tipoAlim === 'mamadeira' ? origemMamadeira : null,
-            horario: horarioISO,
+            horario: new Date(horario).toISOString(),
             registrado_por: user.id,
-          })
+          }
+          if (tipoAlim === 'peito') {
+            payload.lado = lado
+            payload.duracao_min = duracaoMin ? Number(duracaoMin) : null
+          } else {
+            payload.volume_ml = volumeMl ? Number(volumeMl) : null
+            payload.origem = origemMamadeira
+          }
+          await supabase.from('amamentacao').insert(payload)
         }
+
         if (config.categoria === 'fralda') {
           await supabase.from('fraldas').insert({
             bebe_id: bebeAtivo.id,
             tipo: tipoFralda,
-            horario: horarioISO,
+            horario: new Date(horario).toISOString(),
+            observacao: observacao || null,
             registrado_por: user.id,
           })
         }
+
         if (config.categoria === 'ordenha') {
           await supabase.from('ordenha').insert({
             bebe_id: bebeAtivo.id,
-            volume_ml: ordVolume ? parseFloat(ordVolume) : null,
+            volume_ml: ordVolume ? Number(ordVolume) : null,
             lado: ordLado,
-            duracao_min: ordDuracao ? parseInt(ordDuracao) : null,
-            horario: horarioISO,
+            duracao_min: ordDuracao ? Number(ordDuracao) : null,
+            horario: new Date(horario).toISOString(),
+            observacao: observacao || null,
             registrado_por: user.id,
           })
         }
       }
 
+      // 3. MODO EDITAR
       if (config.modo === 'editar') {
         if (config.categoria === 'sono') {
-          await supabase.from('sono').update({
-            inicio: new Date(sonoInicio).toISOString(),
-            fim: sonoFim ? new Date(sonoFim).toISOString() : null,
-            tipo: sonoTipo,
-            onde: sonoOnde || null,
-          }).eq('id', config.registro.id)
+          await supabase
+            .from('sono')
+            .update({
+              inicio: new Date(sonoInicio).toISOString(),
+              fim: sonoFim ? new Date(sonoFim).toISOString() : null,
+              tipo: sonoTipo,
+              onde: sonoComo,
+              como: sonoComo,
+              dificuldade: sonoDificuldade,
+              como_acordou: sonoComoAcordou,
+              humor: sonoHumor,
+              observacao: observacao || null,
+            })
+            .eq('id', config.registro.id)
         }
+
+        if (config.categoria === 'amamentacao') {
+          const payload: Record<string, unknown> = {
+            tipo: tipoAlim,
+            horario: new Date(horario).toISOString(),
+          }
+          if (tipoAlim === 'peito') {
+            payload.lado = lado
+            payload.duracao_min = duracaoMin ? Number(duracaoMin) : null
+            payload.volume_ml = null
+            payload.origem = null
+          } else {
+            payload.volume_ml = volumeMl ? Number(volumeMl) : null
+            payload.origem = origemMamadeira
+            payload.lado = null
+            payload.duracao_min = null
+          }
+          await supabase.from('amamentacao').update(payload).eq('id', config.registro.id)
+        }
+
         if (config.categoria === 'fralda') {
-          await supabase.from('fraldas').update({
-            tipo: tipoFralda,
-            horario: new Date(horario).toISOString(),
-          }).eq('id', config.registro.id)
+          await supabase
+            .from('fraldas')
+            .update({
+              tipo: tipoFralda,
+              horario: new Date(horario).toISOString(),
+              observacao: observacao || null,
+            })
+            .eq('id', config.registro.id)
         }
+
         if (config.categoria === 'ordenha') {
-          await supabase.from('ordenha').update({
-            volume_ml: ordVolume ? parseFloat(ordVolume) : null,
-            lado: ordLado,
-            duracao_min: ordDuracao ? parseInt(ordDuracao) : null,
-            horario: new Date(horario).toISOString(),
-          }).eq('id', config.registro.id)
+          await supabase
+            .from('ordenha')
+            .update({
+              volume_ml: ordVolume ? Number(ordVolume) : null,
+              lado: ordLado,
+              duracao_min: ordDuracao ? Number(ordDuracao) : null,
+              horario: new Date(horario).toISOString(),
+              observacao: observacao || null,
+            })
+            .eq('id', config.registro.id)
         }
       }
 
-      setSucesso('Salvo! ✓')
-      setTimeout(() => { onSalvo(); onFechar() }, 900)
+      setSucesso('Registro salvo!')
+      setTimeout(onSalvo, 800)
+    } catch (err) {
+      console.error(err)
+      alert('Erro ao salvar. Verifique sua conexão.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  // Deletar registro existente
+  const deletar = async () => {
+    if (config.modo !== 'editar') return
+    setLoading(true)
+    try {
+      const tabela =
+        config.categoria === 'amamentacao'
+          ? 'amamentacao'
+          : config.categoria === 'fralda'
+          ? 'fraldas'
+          : config.categoria
+      await supabase.from(tabela).delete().eq('id', config.registro.id)
+      onSalvo()
     } catch (err) {
       console.error(err)
     } finally {
@@ -194,21 +332,39 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
     }
   }
 
-  const deletar = async () => {
-    if (config.modo !== 'editar') return
-    setLoading(true)
-    try {
-      const tabela = config.categoria === 'sono' ? 'sono'
-        : config.categoria === 'amamentacao' ? 'amamentacao'
-        : config.categoria === 'fralda'      ? 'fraldas'
-        : 'ordenha'
-      await supabase.from(tabela).delete().eq('id', config.registro.id)
-      onSalvo()
-      onFechar()
-    } finally {
-      setLoading(false)
+  // Título e Ícone do modal
+  const obterTituloModal = () => {
+    if (config.modo === 'acordar') return { icone: '☀️', titulo: 'Mariana Acordou' }
+    if (config.modo === 'criar') {
+      if (config.categoria === 'sono') {
+        return config.subTipo === 'noite'
+          ? { icone: '🌅', titulo: 'Hora de Dormir' }
+          : { icone: '⛅', titulo: 'Soneca' }
+      }
+      if (config.categoria === 'alimentacao') {
+        return tipoAlim === 'peito'
+          ? { icone: '🤱', titulo: 'Amamentação' }
+          : { icone: '🍼', titulo: 'Mamadeira' }
+      }
+      if (config.categoria === 'fralda') return { icone: '🩲', titulo: 'Troca de Fralda' }
+      if (config.categoria === 'ordenha') return { icone: '🥛', titulo: 'Ordenha de Leite' }
     }
+    return { icone: '✏️', titulo: 'Editar Registro' }
   }
+
+  const { icone, titulo } = obterTituloModal()
+
+  // Opções de "Como dormiu" estilo Napper
+  const OPCOES_COMO = [
+    { id: 'berco', label: 'Na cama / berço', emoji: '🛏️' },
+    { id: 'colo', label: 'No braço / colo', emoji: '🫂' },
+    { id: 'peito', label: 'Amamentação', emoji: '🤱' },
+    { id: 'cama_compartilhada', label: 'Ao meu lado', emoji: '🛌' },
+    { id: 'mamadeira', label: 'Mamadeira', emoji: '🍼' },
+    { id: 'carrinho', label: 'Carrinho de bebê', emoji: '🛒' },
+    { id: 'carro', label: 'No carro', emoji: '🚗' },
+    { id: 'balanco', label: 'Balanço', emoji: '🧺' },
+  ]
 
   return (
     <motion.div
@@ -219,269 +375,518 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
       onClick={onFechar}
     >
       <motion.div
-        className="modal-card"
-        initial={{ opacity: 0, y: 60, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 60, scale: 0.95 }}
+        className="modal-card napper-modal-card"
+        initial={{ y: '100%' }}
+        animate={{ y: 0 }}
+        exit={{ y: '100%' }}
+        transition={{ type: 'spring', damping: 28, stiffness: 300 }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="modal-header">
-          <h3 className="modal-titulo">{titulo()}</h3>
-          <button id="btn-fechar-modal" onClick={onFechar} className="modal-fechar">
+        {/* Puxador no topo do modal */}
+        <div className="modal-drag-handle" />
+
+        {/* Topo do modal */}
+        <div className="modal-topo">
+          <div className="modal-titulo-wrap">
+            <span className="modal-topo-icon">{icone}</span>
+            <h2 className="modal-titulo">{titulo}</h2>
+          </div>
+          <button className="modal-btn-fechar" onClick={onFechar} aria-label="Fechar">
             <X size={20} />
           </button>
         </div>
 
+        {/* Feedback de sucesso */}
         {sucesso ? (
           <div className="modal-sucesso">
-            <Check size={32} />
+            <Check size={36} className="modal-sucesso-icon" />
             <p>{sucesso}</p>
           </div>
         ) : (
           <>
-            <div className="modal-form">
-
-            {/* ============ ALIMENTAÇÃO ============ */}
-            {(config.modo === 'criar'
-              ? config.categoria === 'alimentacao'
-              : config.categoria === 'amamentacao') && (
-              <>
-                {/* Seletor de tipo */}
-                <label className="modal-label">Tipo</label>
-                <div className="modal-chips">
-                  {([
-                    { v: 'mamadeira' as const, label: '🍼 Mamadeira' },
-                    { v: 'peito'    as const, label: '🤱 Peito'     },
-                  ]).map(({ v, label }) => (
-                    <button
-                      key={v}
-                      id={`btn-tipo-alim-${v}`}
-                      className={`ob-chip ${tipoAlim === v ? 'ob-chip-ativo' : ''}`}
-                      onClick={() => setTipoAlim(v)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-
-                {/* Campos de MAMADEIRA */}
-                {tipoAlim === 'mamadeira' && (
-                  <>
-                    <label className="modal-label">Volume (ml)</label>
+            <div className="modal-form napper-modal-form">
+              {/* ========================================================
+                  FLUXO 1: ACORDAR (Napper Print 6)
+                  ======================================================== */}
+              {config.modo === 'acordar' && (
+                <>
+                  <div className="napper-section-block">
+                    <label className="modal-label">Horário que acordou</label>
+                    <div className="napper-nudge-bar">
+                      <button type="button" onClick={() => ajustarMinutos(-5)}>-5m</button>
+                      <button type="button" onClick={() => ajustarMinutos(-1)}>-1m</button>
+                      <button type="button" className="nudge-agora" onClick={() => resetarAgora()}>Agora</button>
+                      <button type="button" onClick={() => ajustarMinutos(+1)}>+1m</button>
+                      <button type="button" onClick={() => ajustarMinutos(+5)}>+5m</button>
+                    </div>
                     <input
-                      id="input-volume-mamadeira"
-                      type="number" min="10" max="300" step="5"
-                      placeholder="ex: 120"
-                      value={volumeMl}
-                      onChange={(e) => setVolumeMl(e.target.value)}
-                      className="ob-input"
+                      type="datetime-local"
+                      value={horario}
+                      onChange={(e) => setHorario(e.target.value)}
+                      className="ob-input ob-input-time-edit"
                     />
-                    <label className="modal-label">Origem do leite</label>
-                    <div className="modal-chips">
-                      {([
-                        { v: 'formula'  as const, label: '🧴 Fórmula'  },
-                        { v: 'ordenhado' as const, label: '🤱 Ordenhado' },
-                      ]).map(({ v, label }) => (
+                  </div>
+
+                  {/* Humor ao acordar */}
+                  <div className="napper-section-block">
+                    <label className="modal-label">Humor ao acordar</label>
+                    <div className="napper-chips-grid-3">
+                      {[
+                        { id: 'mau_humor', label: 'Mau humor', emoji: '🥺' },
+                        { id: 'neutro', label: 'Neutro(a)', emoji: '😐' },
+                        { id: 'bom_humor', label: 'Bom humor', emoji: '😄' },
+                      ].map((h) => (
                         <button
-                          key={v}
-                          id={`btn-origem-${v}`}
-                          className={`ob-chip ${origemMamadeira === v ? 'ob-chip-ativo' : ''}`}
-                          onClick={() => setOrigemMamadeira(v)}
+                          key={h.id}
+                          type="button"
+                          className={`napper-chip-card ${sonoHumor === h.id ? 'napper-chip-ativo' : ''}`}
+                          onClick={() => setSonoHumor(h.id)}
                         >
-                          {label}
+                          <span className="napper-chip-emoji">{h.emoji}</span>
+                          <span className="napper-chip-text">{h.label}</span>
                         </button>
                       ))}
                     </div>
-                  </>
-                )}
+                  </div>
 
-                {/* Campos de PEITO */}
-                {tipoAlim === 'peito' && (
-                  <>
+                  {/* Como acordou */}
+                  <div className="napper-section-block">
+                    <label className="modal-label">Como acordou?</label>
+                    <div className="napper-chips-grid-2">
+                      {[
+                        { id: 'natural', label: 'Acordou naturalmente', emoji: '⛅' },
+                        { id: 'interrompido', label: 'Criança acordada', emoji: '🔔' },
+                      ].map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`napper-chip-card ${sonoComoAcordou === c.id ? 'napper-chip-ativo' : ''}`}
+                          onClick={() => setSonoComoAcordou(c.id)}
+                        >
+                          <span className="napper-chip-emoji">{c.emoji}</span>
+                          <span className="napper-chip-text">{c.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Observação */}
+                  <div className="napper-section-block">
+                    <label className="modal-label">Comentário (opcional)</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: acordou sorrindo e bem disposta"
+                      value={observacao}
+                      onChange={(e) => setObservacao(e.target.value)}
+                      className="ob-input"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* ========================================================
+                  FLUXO 2: SONECA / SONO (Criar ou Editar - Napper Prints 4, 5, 8)
+                  ======================================================== */}
+              {(config.modo === 'criar' && config.categoria === 'sono' ||
+                config.modo === 'editar' && config.categoria === 'sono') && (
+                <>
+                  {/* Tipo de sono */}
+                  <div className="modal-chips" style={{ marginBottom: '0.75rem' }}>
+                    <button
+                      type="button"
+                      className={`ob-chip ${sonoTipo === 'soneca' ? 'ob-chip-ativo' : ''}`}
+                      onClick={() => setSonoTipo('soneca')}
+                    >
+                      ⛅ Soneca
+                    </button>
+                    <button
+                      type="button"
+                      className={`ob-chip ${sonoTipo === 'noite' ? 'ob-chip-ativo' : ''}`}
+                      onClick={() => setSonoTipo('noite')}
+                    >
+                      🌅 Hora de dormir
+                    </button>
+                  </div>
+
+                  {/* Horário de Início com Nudge Bar */}
+                  <div className="napper-section-block">
+                    <label className="modal-label">Hora de dormir</label>
+                    <div className="napper-nudge-bar">
+                      <button type="button" onClick={() => ajustarMinutos(-5, 'inicio')}>-5m</button>
+                      <button type="button" onClick={() => ajustarMinutos(-1, 'inicio')}>-1m</button>
+                      <button type="button" className="nudge-agora" onClick={() => resetarAgora('inicio')}>Agora</button>
+                      <button type="button" onClick={() => ajustarMinutos(+1, 'inicio')}>+1m</button>
+                      <button type="button" onClick={() => ajustarMinutos(+5, 'inicio')}>+5m</button>
+                    </div>
+                    <input
+                      type="datetime-local"
+                      value={sonoInicio}
+                      onChange={(e) => setSonoInicio(e.target.value)}
+                      className="ob-input ob-input-time-edit"
+                    />
+                  </div>
+
+                  {/* Horário de Fim (Opcional se já acordou) */}
+                  <div className="napper-section-block">
+                    <label className="modal-label">Hora que acordou (deixe vazio se ainda estiver dormindo)</label>
+                    {sonoFim && (
+                      <div className="napper-nudge-bar">
+                        <button type="button" onClick={() => ajustarMinutos(-5, 'fim')}>-5m</button>
+                        <button type="button" onClick={() => ajustarMinutos(-1, 'fim')}>-1m</button>
+                        <button type="button" className="nudge-agora" onClick={() => resetarAgora('fim')}>Agora</button>
+                        <button type="button" onClick={() => ajustarMinutos(+1, 'fim')}>+1m</button>
+                        <button type="button" onClick={() => ajustarMinutos(+5, 'fim')}>+5m</button>
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                      <input
+                        type="datetime-local"
+                        value={sonoFim}
+                        onChange={(e) => setSonoFim(e.target.value)}
+                        placeholder="Em andamento..."
+                        className="ob-input ob-input-time-edit"
+                      />
+                      {sonoFim && (
+                        <button
+                          type="button"
+                          className="napper-btn-limpar"
+                          onClick={() => setSonoFim('')}
+                          title="Limpar fim (manter sono aberto)"
+                        >
+                          Limpar
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Seção Iniciar: Dificuldade */}
+                  <div className="napper-section-block">
+                    <label className="modal-label">Como foi para pegar no sono?</label>
+                    <div className="napper-chips-grid-2">
+                      {[
+                        { id: 'demorou', label: 'Demorou para dormir', emoji: '⏰' },
+                        { id: 'irritada', label: 'Chateadinha(o)', emoji: '🥺' },
+                      ].map((d) => (
+                        <button
+                          key={d.id}
+                          type="button"
+                          className={`napper-chip-card ${sonoDificuldade === d.id ? 'napper-chip-ativo' : ''}`}
+                          onClick={() => setSonoDificuldade(sonoDificuldade === d.id ? 'normal' : d.id)}
+                        >
+                          <span className="napper-chip-emoji">{d.emoji}</span>
+                          <span className="napper-chip-text">{d.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Seção Como: Onde dormiu */}
+                  <div className="napper-section-block">
+                    <label className="modal-label">Onde / Como dormiu?</label>
+                    <div className="napper-como-grid">
+                      {OPCOES_COMO.map((c) => (
+                        <button
+                          key={c.id}
+                          type="button"
+                          className={`napper-chip-card ${sonoComo === c.id ? 'napper-chip-ativo' : ''}`}
+                          onClick={() => setSonoComo(c.id)}
+                        >
+                          <span className="napper-chip-emoji">{c.emoji}</span>
+                          <span className="napper-chip-text">{c.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {/* Se preencheu o fim, pergunta o humor ao acordar */}
+                  {sonoFim && (
+                    <div className="napper-section-block">
+                      <label className="modal-label">Humor ao acordar</label>
+                      <div className="napper-chips-grid-3">
+                        {[
+                          { id: 'mau_humor', label: 'Mau humor', emoji: '🥺' },
+                          { id: 'neutro', label: 'Neutro(a)', emoji: '😐' },
+                          { id: 'bom_humor', label: 'Bom humor', emoji: '😄' },
+                        ].map((h) => (
+                          <button
+                            key={h.id}
+                            type="button"
+                            className={`napper-chip-card ${sonoHumor === h.id ? 'napper-chip-ativo' : ''}`}
+                            onClick={() => setSonoHumor(h.id)}
+                          >
+                            <span className="napper-chip-emoji">{h.emoji}</span>
+                            <span className="napper-chip-text">{h.label}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Comentário */}
+                  <div className="napper-section-block">
+                    <label className="modal-label">Comentário (opcional)</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: dormiu fácil ouvindo cantiga"
+                      value={observacao}
+                      onChange={(e) => setObservacao(e.target.value)}
+                      className="ob-input"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* ========================================================
+                  FLUXO 3: ALIMENTAÇÃO (Criar ou Editar)
+                  ======================================================== */}
+              {(config.modo === 'criar' && config.categoria === 'alimentacao' ||
+                config.modo === 'editar' && config.categoria === 'amamentacao') && (
+                <>
+                  <div className="modal-chips">
+                    <button
+                      type="button"
+                      className={`ob-chip ${tipoAlim === 'mamadeira' ? 'ob-chip-ativo' : ''}`}
+                      onClick={() => setTipoAlim('mamadeira')}
+                    >
+                      🍼 Mamadeira
+                    </button>
+                    <button
+                      type="button"
+                      className={`ob-chip ${tipoAlim === 'peito' ? 'ob-chip-ativo' : ''}`}
+                      onClick={() => setTipoAlim('peito')}
+                    >
+                      🤱 Amamentação (Peito)
+                    </button>
+                  </div>
+
+                  {/* Nudge bar de horário */}
+                  <div className="napper-section-block">
+                    <label className="modal-label">Horário</label>
+                    <div className="napper-nudge-bar">
+                      <button type="button" onClick={() => ajustarMinutos(-5)}>-5m</button>
+                      <button type="button" onClick={() => ajustarMinutos(-1)}>-1m</button>
+                      <button type="button" className="nudge-agora" onClick={() => resetarAgora()}>Agora</button>
+                      <button type="button" onClick={() => ajustarMinutos(+1)}>+1m</button>
+                      <button type="button" onClick={() => ajustarMinutos(+5)}>+5m</button>
+                    </div>
+                    <input
+                      type="datetime-local"
+                      value={horario}
+                      onChange={(e) => setHorario(e.target.value)}
+                      className="ob-input ob-input-time-edit"
+                    />
+                  </div>
+
+                  {tipoAlim === 'peito' ? (
+                    <>
+                      <label className="modal-label">Lado do Peito</label>
+                      <div className="modal-chips">
+                        {[
+                          { v: 'esquerdo' as const, label: '👈 Esquerdo' },
+                          { v: 'direito' as const, label: 'Direito 👉' },
+                          { v: 'ambos' as const, label: '🔄 Ambos' },
+                        ].map(({ v, label }) => (
+                          <button
+                            key={v}
+                            type="button"
+                            className={`ob-chip ${lado === v ? 'ob-chip-ativo' : ''}`}
+                            onClick={() => setLado(v)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <label className="modal-label">Duração (minutos)</label>
+                      <div className="napper-quick-num-row">
+                        {['10', '15', '20', '30'].map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            className={`napper-quick-num-btn ${duracaoMin === m ? 'active' : ''}`}
+                            onClick={() => setDuracaoMin(m)}
+                          >
+                            {m} min
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="number"
+                        min="1"
+                        max="120"
+                        placeholder="ou digite os minutos"
+                        value={duracaoMin}
+                        onChange={(e) => setDuracaoMin(e.target.value)}
+                        className="ob-input"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <label className="modal-label">Origem do Leite</label>
+                      <div className="modal-chips">
+                        <button
+                          type="button"
+                          className={`ob-chip ${origemMamadeira === 'formula' ? 'ob-chip-ativo' : ''}`}
+                          onClick={() => setOrigemMamadeira('formula')}
+                        >
+                          Fórmula infantil
+                        </button>
+                        <button
+                          type="button"
+                          className={`ob-chip ${origemMamadeira === 'ordenhado' ? 'ob-chip-ativo' : ''}`}
+                          onClick={() => setOrigemMamadeira('ordenhado')}
+                        >
+                          Leite materno ordenhado
+                        </button>
+                      </div>
+
+                      <label className="modal-label">Volume (ml)</label>
+                      <div className="napper-quick-num-row">
+                        {['60', '90', '120', '150'].map((v) => (
+                          <button
+                            key={v}
+                            type="button"
+                            className={`napper-quick-num-btn ${volumeMl === v ? 'active' : ''}`}
+                            onClick={() => setVolumeMl(v)}
+                          >
+                            {v} ml
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="number"
+                        min="10"
+                        max="500"
+                        step="5"
+                        placeholder="ex: 120"
+                        value={volumeMl}
+                        onChange={(e) => setVolumeMl(e.target.value)}
+                        className="ob-input"
+                      />
+                    </>
+                  )}
+                </>
+              )}
+
+              {/* ========================================================
+                  FLUXO 4: FRALDA (Criar ou Editar)
+                  ======================================================== */}
+              {(config.modo === 'criar' && config.categoria === 'fralda' ||
+                config.modo === 'editar' && config.categoria === 'fralda') && (
+                <>
+                  <div className="napper-section-block">
+                    <label className="modal-label">Conteúdo da Fralda</label>
+                    <div className="napper-chips-grid-3">
+                      {[
+                        { v: 'xixi' as const, label: '💧 Xixi', desc: 'Molhada' },
+                        { v: 'coco' as const, label: '💩 Cocô', desc: 'Suja' },
+                        { v: 'ambos' as const, label: '💧💩 Mista', desc: 'Ambos' },
+                      ].map(({ v, label, desc }) => (
+                        <button
+                          key={v}
+                          type="button"
+                          className={`napper-chip-card ${tipoFralda === v ? 'napper-chip-ativo' : ''}`}
+                          onClick={() => setTipoFralda(v)}
+                        >
+                          <span className="napper-chip-emoji">{label.split(' ')[0]}</span>
+                          <span className="napper-chip-text">{label.split(' ')[1]}</span>
+                          <span className="napper-chip-sub">{desc}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="napper-section-block">
+                    <label className="modal-label">Horário da troca</label>
+                    <div className="napper-nudge-bar">
+                      <button type="button" onClick={() => ajustarMinutos(-5)}>-5m</button>
+                      <button type="button" onClick={() => ajustarMinutos(-1)}>-1m</button>
+                      <button type="button" className="nudge-agora" onClick={() => resetarAgora()}>Agora</button>
+                      <button type="button" onClick={() => ajustarMinutos(+1)}>+1m</button>
+                      <button type="button" onClick={() => ajustarMinutos(+5)}>+5m</button>
+                    </div>
+                    <input
+                      type="datetime-local"
+                      value={horario}
+                      onChange={(e) => setHorario(e.target.value)}
+                      className="ob-input ob-input-time-edit"
+                    />
+                  </div>
+
+                  <div className="napper-section-block">
+                    <label className="modal-label">Observação (opcional)</label>
+                    <input
+                      type="text"
+                      placeholder="Ex: fralda bem cheia, pomada aplicada"
+                      value={observacao}
+                      onChange={(e) => setObservacao(e.target.value)}
+                      className="ob-input"
+                    />
+                  </div>
+                </>
+              )}
+
+              {/* ========================================================
+                  FLUXO 5: ORDENHA (Criar ou Editar)
+                  ======================================================== */}
+              {(config.modo === 'criar' && config.categoria === 'ordenha' ||
+                config.modo === 'editar' && config.categoria === 'ordenha') && (
+                <>
+                  <div className="napper-section-block">
+                    <label className="modal-label">Volume ordenhado (ml)</label>
+                    <input
+                      type="number"
+                      min="10"
+                      max="500"
+                      step="5"
+                      placeholder="ex: 80"
+                      value={ordVolume}
+                      onChange={(e) => setOrdVolume(e.target.value)}
+                      className="ob-input"
+                    />
+                  </div>
+
+                  <div className="napper-section-block">
                     <label className="modal-label">Lado</label>
                     <div className="modal-chips">
-                      {([
-                        { v: 'esquerdo' as const, label: '◀ Esquerdo' },
-                        { v: 'direito'  as const, label: 'Direito ▶'  },
-                        { v: 'ambos'    as const, label: '⬛ Ambos'   },
-                      ]).map(({ v, label }) => (
+                      {[
+                        { v: 'esquerdo' as const, label: '👈 Esquerdo' },
+                        { v: 'direito' as const, label: 'Direito 👉' },
+                        { v: 'ambos' as const, label: '🔄 Ambos' },
+                      ].map(({ v, label }) => (
                         <button
                           key={v}
-                          id={`btn-lado-${v}`}
-                          className={`ob-chip ${lado === v ? 'ob-chip-ativo' : ''}`}
-                          onClick={() => setLado(v)}
+                          type="button"
+                          className={`ob-chip ${ordLado === v ? 'ob-chip-ativo' : ''}`}
+                          onClick={() => setOrdLado(v)}
                         >
                           {label}
                         </button>
                       ))}
                     </div>
-                    <label className="modal-label">Duração (min, opcional)</label>
+                  </div>
+
+                  <div className="napper-section-block">
+                    <label className="modal-label">Horário da extração</label>
+                    <div className="napper-nudge-bar">
+                      <button type="button" onClick={() => ajustarMinutos(-5)}>-5m</button>
+                      <button type="button" onClick={() => ajustarMinutos(-1)}>-1m</button>
+                      <button type="button" className="nudge-agora" onClick={() => resetarAgora()}>Agora</button>
+                      <button type="button" onClick={() => ajustarMinutos(+1)}>+1m</button>
+                      <button type="button" onClick={() => ajustarMinutos(+5)}>+5m</button>
+                    </div>
                     <input
-                      id="input-duracao-amamentacao"
-                      type="number" min="1" max="60"
-                      placeholder="ex: 15"
-                      value={duracaoMin}
-                      onChange={(e) => setDuracaoMin(e.target.value)}
-                      className="ob-input"
+                      type="datetime-local"
+                      value={horario}
+                      onChange={(e) => setHorario(e.target.value)}
+                      className="ob-input ob-input-time-edit"
                     />
-                  </>
-                )}
-
-                {/* Campo de horário — pré-preenchido com agora, editável */}
-                <label className="modal-label">
-                  <Clock size={12} style={{ display: 'inline', marginRight: 4 }} />
-                  Horário
-                </label>
-                <input
-                  id="input-horario-alim"
-                  type="datetime-local"
-                  value={horario}
-                  onChange={(e) => setHorario(e.target.value)}
-                  className="ob-input ob-input-time-edit"
-                />
-                <p className="modal-hint">Ajuste se o registro for de alguns minutos atrás</p>
-              </>
-            )}
-
-            {/* ============ FRALDA criar ============ */}
-            {(config.modo === 'criar' && config.categoria === 'fralda' ||
-              config.modo === 'editar' && config.categoria === 'fralda') && (
-              <>
-                <label className="modal-label">Tipo</label>
-                <div className="modal-chips">
-                  {([
-                    { v: 'xixi'  as const, label: '💛 Xixi'  },
-                    { v: 'coco'  as const, label: '💩 Cocô'  },
-                    { v: 'ambos' as const, label: '💛💩 Ambos' },
-                  ]).map(({ v, label }) => (
-                    <button
-                      key={v}
-                      id={`btn-fralda-${v}`}
-                      className={`ob-chip ${tipoFralda === v ? 'ob-chip-ativo' : ''}`}
-                      onClick={() => setTipoFralda(v)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <label className="modal-label">
-                  <Clock size={12} style={{ display: 'inline', marginRight: 4 }} />
-                  Horário
-                </label>
-                <input
-                  id="input-horario-fralda"
-                  type="datetime-local"
-                  value={horario}
-                  onChange={(e) => setHorario(e.target.value)}
-                  className="ob-input ob-input-time-edit"
-                />
-                <p className="modal-hint">Ajuste se a troca foi alguns minutos atrás</p>
-              </>
-            )}
-
-            {/* ============ ORDENHA criar/editar ============ */}
-            {(config.modo === 'criar' && config.categoria === 'ordenha' ||
-              config.modo === 'editar' && config.categoria === 'ordenha') && (
-              <>
-                <label className="modal-label">Volume ordenhado (ml, opcional)</label>
-                <input
-                  id="input-ord-volume"
-                  type="number" min="10" max="500" step="5"
-                  placeholder="ex: 80"
-                  value={ordVolume}
-                  onChange={(e) => setOrdVolume(e.target.value)}
-                  className="ob-input"
-                />
-                <label className="modal-label">Lado</label>
-                <div className="modal-chips">
-                  {([
-                    { v: 'esquerdo' as const, label: '◀ Esquerdo' },
-                    { v: 'direito'  as const, label: 'Direito ▶'  },
-                    { v: 'ambos'    as const, label: '⬛ Ambos'   },
-                  ]).map(({ v, label }) => (
-                    <button
-                      key={v}
-                      id={`btn-ord-lado-${v}`}
-                      className={`ob-chip ${ordLado === v ? 'ob-chip-ativo' : ''}`}
-                      onClick={() => setOrdLado(v)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <label className="modal-label">Duração (min, opcional)</label>
-                <input
-                  id="input-ord-duracao"
-                  type="number" min="1" max="60"
-                  placeholder="ex: 15"
-                  value={ordDuracao}
-                  onChange={(e) => setOrdDuracao(e.target.value)}
-                  className="ob-input"
-                />
-                <label className="modal-label">
-                  <Clock size={12} style={{ display: 'inline', marginRight: 4 }} />
-                  Horário
-                </label>
-                <input
-                  id="input-horario-ordenha"
-                  type="datetime-local"
-                  value={horario}
-                  onChange={(e) => setHorario(e.target.value)}
-                  className="ob-input ob-input-time-edit"
-                />
-                <p className="modal-hint">Ajuste se a ordenha foi alguns minutos atrás</p>
-              </>
-            )}
-
-            {/* ============ EDITAR SONO ============ */}
-            {config.modo === 'editar' && config.categoria === 'sono' && (
-              <>
-                <label className="modal-label">Início</label>
-                <input
-                  id="input-sono-inicio"
-                  type="datetime-local"
-                  value={sonoInicio}
-                  onChange={(e) => setSonoInicio(e.target.value)}
-                  className="ob-input"
-                />
-                <label className="modal-label">Fim</label>
-                <input
-                  id="input-sono-fim"
-                  type="datetime-local"
-                  value={sonoFim}
-                  onChange={(e) => setSonoFim(e.target.value)}
-                  className="ob-input"
-                />
-                <label className="modal-label">Tipo</label>
-                <div className="modal-chips">
-                  {([
-                    { v: 'soneca' as const, label: '☀️ Soneca' },
-                    { v: 'noite'  as const, label: '🌙 Noite'  },
-                  ]).map(({ v, label }) => (
-                    <button
-                      key={v}
-                      id={`btn-tipo-sono-${v}`}
-                      className={`ob-chip ${sonoTipo === v ? 'ob-chip-ativo' : ''}`}
-                      onClick={() => setSonoTipo(v)}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <label className="modal-label">Onde (opcional)</label>
-                <input
-                  id="input-sono-onde"
-                  type="text"
-                  placeholder="ex: berço, colo, carrinho"
-                  value={sonoOnde}
-                  onChange={(e) => setSonoOnde(e.target.value)}
-                  className="ob-input"
-                />
-              </>
-            )}
+                  </div>
+                </>
+              )}
             </div>
 
-            {/* ---- Botões de ação ---- */}
+            {/* ---- Botões de Ação Fixos no Rodapé (Compatível com iOS) ---- */}
             <div className="modal-acoes">
               {config.modo === 'editar' && !confirmandoDelete && (
                 <button
@@ -489,14 +894,18 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                   className="modal-btn-deletar"
                   onClick={() => setConfirmandoDelete(true)}
                 >
-                  <Trash2 size={16} /> Excluir registro
+                  <Trash2 size={16} /> Excluir
                 </button>
               )}
               {confirmandoDelete && (
                 <div className="modal-confirmar-delete">
                   <span>Confirmar exclusão?</span>
-                  <button onClick={deletar} className="modal-btn-deletar">Sim, excluir</button>
-                  <button onClick={() => setConfirmandoDelete(false)} className="ob-btn-voltar">Cancelar</button>
+                  <button onClick={deletar} className="modal-btn-deletar">
+                    Sim, excluir
+                  </button>
+                  <button onClick={() => setConfirmandoDelete(false)} className="ob-btn-voltar">
+                    Cancelar
+                  </button>
                 </div>
               )}
               <button
@@ -505,7 +914,15 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                 onClick={salvar}
                 disabled={loading}
               >
-                {loading ? <span className="auth-spinner" /> : config.modo === 'editar' ? 'Salvar alterações' : 'Registrar'}
+                {loading ? (
+                  <span className="auth-spinner" />
+                ) : config.modo === 'acordar' ? (
+                  'Confirmar que Acordou ☀️'
+                ) : config.modo === 'editar' ? (
+                  'Salvar Alterações'
+                ) : (
+                  'Registrar'
+                )}
               </button>
             </div>
           </>
@@ -514,4 +931,3 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
     </motion.div>
   )
 }
-

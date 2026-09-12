@@ -1853,3 +1853,885 @@ input {
 .comp-label { font-size: 0.78rem; color: var(--text-muted); }
 .comp-val { font-size: 0.78rem; color: var(--text-secondary); }
 .comp-val strong { color: var(--text-primary); }
+
+
+/* ==============================================================================
+   NAPPER UX SYSTEM - SONINHO DA MARIANA
+   Design elegante com tema escuro cósmico, vidro translúcido e foco tátil
+   ============================================================================== */
+
+/* --- 1. Shell e Header Napper --- */
+.napper-app-shell {
+  background-color: #0b0a18;
+  background-image:
+    radial-gradient(circle at 50% 0%, rgba(99, 102, 241, 0.15) 0%, transparent 55%),
+    radial-gradient(circle at 100% 100%, rgba(139, 92, 246, 0.1) 0%, transparent 40%);
+  min-height: 100dvh;
+}
+
+.napper-home {
+  padding: 1rem 1.15rem 2rem;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.napper-header {
+  margin-bottom: 0.85rem;
+}
+
+/* --- 2. Greeting Card Estilo Napper (Prints 2 & 3) --- */
+.napper-greeting-card {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1.15rem;
+  border-radius: 18px;
+  margin-bottom: 1.15rem;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.napper-day-card {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.12) 0%, rgba(30, 27, 75, 0.4) 100%);
+  border-color: rgba(251, 191, 36, 0.2);
+}
+
+.napper-night-card {
+  background: linear-gradient(135deg, rgba(67, 56, 202, 0.2) 0%, rgba(15, 23, 42, 0.5) 100%);
+  border-color: rgba(99, 102, 241, 0.25);
+}
+
+.napper-greeting-icon {
+  font-size: 1.75rem;
+  line-height: 1;
+  filter: drop-shadow(0 2px 8px rgba(251, 191, 36, 0.4));
+}
+
+.napper-greeting-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #f8fafc;
+  letter-spacing: -0.01em;
+}
+
+.napper-greeting-desc {
+  margin: 0.15rem 0 0;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.35;
+}
+
+/* --- 3. Relógio Circadiano Grandão (Prints 1, 2, 3) --- */
+.napper-clock-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  margin: 0.5rem auto 1.25rem;
+  width: 100%;
+}
+
+.napper-clock-box {
+  position: relative;
+  width: min(320px, 86vw);
+  height: min(320px, 86vw);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.napper-clock-svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 12px 32px rgba(124, 58, 237, 0.18));
+}
+
+.napper-center-content {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  width: 130px;
+  pointer-events: none;
+}
+
+.napper-center-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.6);
+  letter-spacing: 0.02em;
+}
+
+.napper-center-time {
+  margin: 0.1rem 0;
+  font-size: 1.95rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #ffffff;
+  line-height: 1.1;
+  text-shadow: 0 4px 16px rgba(167, 139, 250, 0.4);
+}
+
+.napper-center-sub {
+  margin: 0;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.45);
+  font-weight: 500;
+}
+
+.napper-clock-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+
+.legend-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.legend-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.dot-sun {
+  background: #fbbf24;
+  box-shadow: 0 0 6px #fbbf24;
+}
+
+.dot-nap {
+  background: #a78bfa;
+  box-shadow: 0 0 6px #a78bfa;
+}
+
+.dot-night {
+  background: #4338ca;
+  box-shadow: 0 0 6px #4338ca;
+}
+
+/* --- 4. Faixa de Status Rápido do Napper (Print 2) --- */
+.napper-status-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 1.25rem;
+  width: 100%;
+}
+
+.napper-status-chip {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding: 0.6rem 0.4rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 0.25rem;
+  backdrop-filter: blur(8px);
+}
+
+.napper-chip-ico {
+  font-size: 1.15rem;
+  line-height: 1;
+}
+
+.napper-chip-content {
+  display: flex;
+  flex-direction: column;
+}
+
+.napper-chip-label {
+  font-size: 0.64rem;
+  color: rgba(255, 255, 255, 0.5);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.napper-chip-val {
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  white-space: nowrap;
+}
+
+/* --- 5. Timeline de Previsão Estilo Napper --- */
+.napper-timeline-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 18px;
+  padding: 1rem 1.15rem;
+  margin-bottom: 1.25rem;
+}
+
+.napper-timeline-header {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.7);
+  margin-bottom: 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.napper-timeline-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+/* --- 6. BottomNav com Botão Central Elevado (+) --- */
+.napper-bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: calc(3.85rem + env(safe-area-inset-bottom, 0px));
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  background: rgba(13, 12, 29, 0.88);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  z-index: 100;
+}
+
+.bottom-nav-fab-wrap {
+  position: relative;
+  top: -14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.bottom-nav-fab {
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  border: none;
+  background: linear-gradient(135deg, #c084fc 0%, #7c3aed 100%);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    0 8px 24px rgba(124, 58, 237, 0.5),
+    0 0 0 4px #0b0a18;
+  cursor: pointer;
+  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.bottom-nav-fab:active {
+  transform: scale(0.92);
+}
+
+/* --- 7. Drawer de Ações Estilo Napper (Print 7) --- */
+.napper-drawer-root {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: flex-end;
+}
+
+.napper-drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 4, 15, 0.75);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.napper-drawer-sheet {
+  position: relative;
+  width: 100%;
+  max-height: 88dvh;
+  background: #15132b;
+  border-top-left-radius: 28px;
+  border-top-right-radius: 28px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.6);
+  padding: 0.75rem 1.25rem 1.5rem;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  z-index: 301;
+}
+
+.napper-drawer-drag-handle {
+  width: 42px;
+  height: 4.5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.25);
+  margin: 0.25rem auto 1rem;
+}
+
+.napper-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 1.25rem;
+}
+
+.napper-drawer-title {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.napper-drawer-subtitle {
+  margin: 0.2rem 0 0;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.napper-drawer-close {
+  background: rgba(255, 255, 255, 0.08);
+  border: none;
+  border-radius: 50%;
+  width: 34px;
+  height: 34px;
+  color: rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.napper-grid-acoes {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.65rem;
+}
+
+.napper-acao-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.85rem 0.5rem;
+  border-radius: 18px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-align: center;
+  gap: 0.35rem;
+  transition: transform 0.15s ease;
+}
+
+.napper-acao-icon-box {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.napper-acao-emoji {
+  font-size: 1.55rem;
+  line-height: 1;
+}
+
+.napper-acao-title {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+}
+
+.napper-acao-sub {
+  font-size: 0.64rem;
+  color: rgba(255, 255, 255, 0.5);
+  line-height: 1.15;
+}
+
+/* --- 8. Modais com Contexto e Nudge (-1m/+1m) --- */
+.napper-modal-card {
+  background: #141228 !important;
+  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  border-radius: 26px !important;
+}
+
+.napper-modal-form {
+  padding-bottom: 1rem;
+}
+
+.napper-section-block {
+  margin-bottom: 1.15rem;
+}
+
+.napper-nudge-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.45rem;
+}
+
+.napper-nudge-bar button {
+  flex: 1;
+  padding: 0.4rem 0.2rem;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #e2e8f0;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.napper-nudge-bar button:active {
+  background: rgba(167, 139, 250, 0.25);
+  transform: scale(0.96);
+}
+
+.napper-nudge-bar .nudge-agora {
+  background: rgba(167, 139, 250, 0.15);
+  border-color: rgba(167, 139, 250, 0.35);
+  color: #c4b5fd;
+}
+
+.napper-btn-limpar {
+  background: rgba(248, 113, 113, 0.15);
+  border: 1px solid rgba(248, 113, 113, 0.3);
+  color: #fca5a5;
+  border-radius: 10px;
+  padding: 0.6rem 0.8rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.napper-chips-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.napper-chips-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.napper-como-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 0.5rem;
+}
+
+.napper-chip-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 14px;
+  padding: 0.65rem 0.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  cursor: pointer;
+  text-align: center;
+  transition: all 0.15s ease;
+}
+
+.napper-chip-card:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.napper-chip-card.napper-chip-ativo {
+  background: rgba(167, 139, 250, 0.18);
+  border-color: #a78bfa;
+  box-shadow: 0 0 16px rgba(167, 139, 250, 0.2);
+}
+
+.napper-chip-emoji {
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+.napper-chip-text {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.napper-chip-sub {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.napper-quick-num-row {
+  display: flex;
+  gap: 0.4rem;
+  margin-bottom: 0.5rem;
+}
+
+.napper-quick-num-btn {
+  flex: 1;
+  padding: 0.45rem 0.2rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 10px;
+  color: #cbd5e1;
+  font-size: 0.76rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.napper-quick-num-btn.active {
+  background: rgba(167, 139, 250, 0.25);
+  border-color: #a78bfa;
+  color: #ffffff;
+}
+
+/* --- 9. Tendências & Estatísticas (Prints 9 a 17) --- */
+.napper-historico {
+  padding: 1rem 1.15rem 2rem;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.napper-trends-header {
+  margin-bottom: 1.25rem;
+}
+
+.napper-trends-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.napper-trends-title {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.napper-trends-desc {
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0.2rem 0 0;
+}
+
+.napper-sync-badge {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  background: rgba(52, 211, 153, 0.15);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.3);
+  font-size: 0.65rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 20px;
+  font-weight: 600;
+}
+
+.napper-filter-row {
+  margin-bottom: 0.85rem;
+}
+
+.napper-filter-btn-group {
+  display: flex;
+  background: rgba(255, 255, 255, 0.05);
+  padding: 3px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.napper-filter-btn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.6);
+  font-size: 0.76rem;
+  font-weight: 600;
+  padding: 0.4rem 0;
+  border-radius: 9px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.napper-filter-btn.active {
+  background: #1e1b4b;
+  color: #e0e7ff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.napper-tabs-scroll {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.4rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.napper-tabs-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.napper-tab-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.85rem;
+  border-radius: 20px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.napper-tab-pill-ativo {
+  background: #2e266a;
+  border-color: #a78bfa;
+  color: #ffffff;
+  box-shadow: 0 4px 14px rgba(124, 58, 237, 0.3);
+}
+
+.napper-tab-ico {
+  font-size: 0.95rem;
+  line-height: 1;
+}
+
+/* Trend Cards */
+.napper-trend-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  padding: 1.15rem;
+  margin-bottom: 0.9rem;
+  backdrop-filter: blur(12px);
+}
+
+.trend-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 0.75rem;
+}
+
+.trend-card-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.5);
+  display: block;
+}
+
+.trend-card-hero {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: #ffffff;
+  margin: 0.2rem 0 0;
+  letter-spacing: -0.02em;
+}
+
+.trend-card-unit {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.5);
+  margin-left: 0.35rem;
+}
+
+.trend-card-icon {
+  font-size: 1.5rem;
+}
+
+.trend-card-title {
+  margin: 0.15rem 0 0;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.trend-card-sub {
+  margin: 0.4rem 0 0;
+  font-size: 0.78rem;
+  color: rgba(255, 255, 255, 0.6);
+  line-height: 1.4;
+}
+
+/* Gráfico de Barras */
+.napper-chart-bars {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  height: 130px;
+  padding-top: 1rem;
+}
+
+.napper-bar-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.napper-bar-val {
+  font-size: 0.65rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.napper-bar-track {
+  width: 100%;
+  max-width: 24px;
+  height: 80px;
+  background: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  display: flex;
+  align-items: flex-end;
+  overflow: hidden;
+}
+
+.napper-bar-fill {
+  width: 100%;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #c084fc 0%, #6366f1 100%);
+}
+
+.napper-bar-label {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+/* Gráfico Donut */
+.napper-donut-container {
+  position: relative;
+  width: 150px;
+  height: 150px;
+  margin: 0.75rem auto 1rem;
+}
+
+.napper-donut-svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+
+.napper-donut-legend-center {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.donut-center-pct {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: #ffffff;
+  line-height: 1;
+}
+
+.donut-center-sub {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.napper-donut-legend-chips {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.donut-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  background: rgba(255, 255, 255, 0.03);
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+}
+
+.donut-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+
+.donut-chip-name {
+  display: block;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: #f1f5f9;
+}
+
+.donut-chip-val {
+  display: block;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.napper-mini-stat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.04);
+  padding: 0.6rem;
+  border-radius: 14px;
+}
+
+.napper-mini-stat-num {
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.napper-mini-stat-label {
+  font-size: 0.72rem;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.napper-records-group {
+  margin-bottom: 1.25rem;
+}
+
+.napper-records-group-title {
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.55);
+  margin-bottom: 0.65rem;
+}
