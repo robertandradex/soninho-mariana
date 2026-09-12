@@ -122,10 +122,10 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const vapidPublic  = Deno.env.get('VAPID_PUBLIC_KEY')!
-    const vapidPrivate = Deno.env.get('VAPID_PRIVATE_KEY')!
-    const supabaseUrl  = Deno.env.get('SUPABASE_URL')!
-    const supabaseKey  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
+    const vapidPublic  = Deno.env.get('VAPID_PUBLIC_KEY') || 'BP8OiaPFURTU3fchslLw_uEXs7OanqqXYmUqLie-lCBH6BsEkzY0JZUIpftyEEFgC5vxFwHuCCzxtOrQZCEYKxE'
+    const vapidPrivate = Deno.env.get('VAPID_PRIVATE_KEY') || 'CkMs8Vsz5Gfun_Knd9h-EOWuKxh_oQ81QFipZp1K8cw'
+    const supabaseUrl  = Deno.env.get('SUPABASE_URL') || 'https://whgcmcvnnvykrgzcmlcj.supabase.co'
+    const supabaseKey  = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || Deno.env.get('SUPABASE_ANON_KEY')!
 
     webpush.setVapidDetails('mailto:robert.nandrade@gmail.com', vapidPublic, vapidPrivate)
 
