@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
@@ -9,6 +9,7 @@ import SleepButton from '../components/SleepButton'
 import QuickCards from '../components/QuickCards'
 import BottomNav from '../components/BottomNav'
 import { useNotificacoes } from '../hooks/useNotificacoes'
+import { usePushSubscription } from '../hooks/usePushSubscription'
 import { Moon, Sun, Clock, Bell } from 'lucide-react'
 
 function tempoDecorrido(isoInicio: string): string {
@@ -21,8 +22,11 @@ function tempoDecorrido(isoInicio: string): string {
 
 export default function HomePage() {
   const { bebeAtivo, sonoAtual, previsaoVersion, carregandoBebe, realtimeConectado } = useBebe()
-  const { perfil } = useAuth()
+  const { perfil, user } = useAuth()
   const { permissao, pedirPermissao, agendarSoneca } = useNotificacoes()
+
+  // Subscreve ao Web Push quando permissão for granted
+  usePushSubscription({ bebeId: bebeAtivo?.id, userId: user?.id })
   const [timeline, setTimeline] = useState<EventoTimeline[]>([])
   const [loadingPrevisao, setLoadingPrevisao] = useState(true)
   const [tick, setTick] = useState(0)
