@@ -1870,9 +1870,18 @@ input {
 }
 
 .napper-home {
-  padding: 1rem 1.15rem 2rem;
+  flex: 1;
+  width: 100%;
   max-width: 480px;
   margin: 0 auto;
+  padding: 1rem 1.15rem 6.5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.napper-home::-webkit-scrollbar {
+  display: none;
 }
 
 .napper-header {
@@ -2408,10 +2417,20 @@ input {
 }
 
 /* --- 9. Tendências & Estatísticas (Prints 9 a 17) --- */
+.historico-page,
 .napper-historico {
-  padding: 1rem 1.15rem 2rem;
+  flex: 1;
+  width: 100%;
   max-width: 480px;
   margin: 0 auto;
+  padding: 1.1rem 1.15rem 6.5rem;
+  overflow-y: auto;
+  overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+.napper-historico::-webkit-scrollbar {
+  display: none;
 }
 
 .napper-trends-header {
