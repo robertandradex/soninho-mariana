@@ -2735,3 +2735,487 @@ input {
   color: rgba(255, 255, 255, 0.55);
   margin-bottom: 0.65rem;
 }
+
+
+/* ==============================================================================
+   SEMANAS MÁGICAS (WONDER WEEKS) - ESTILO NAPPER PREMIUM
+   ============================================================================== */
+
+.saltos-page-napper {
+  display: flex;
+  flex-direction: column;
+  gap: 1.15rem;
+}
+
+/* Card de Idade */
+.napper-age-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.9rem 1.15rem;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 18px;
+  backdrop-filter: blur(12px);
+}
+
+.napper-age-left {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.napper-age-avatar {
+  font-size: 1.8rem;
+  line-height: 1;
+}
+
+.napper-age-title {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.napper-age-sub {
+  margin: 0.15rem 0 0;
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.napper-age-badge {
+  background: rgba(167, 139, 250, 0.18);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  color: #c4b5fd;
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 0.3rem 0.65rem;
+  border-radius: 20px;
+}
+
+/* Radar da Fase Atual (Tempestuosa ou Serena) */
+.napper-leap-hero {
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+}
+
+.napper-storm-phase {
+  background: linear-gradient(135deg, rgba(88, 28, 135, 0.4) 0%, rgba(30, 27, 75, 0.7) 100%);
+  border: 1px solid rgba(167, 139, 250, 0.3);
+  padding: 1.25rem;
+  border-radius: 22px;
+}
+
+.napper-calm-phase {
+  background: linear-gradient(135deg, rgba(180, 83, 9, 0.25) 0%, rgba(30, 27, 75, 0.7) 100%);
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  padding: 1.25rem;
+  border-radius: 22px;
+}
+
+.napper-phase-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 0.3rem 0.7rem;
+  border-radius: 20px;
+  margin-bottom: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.storm-badge {
+  background: rgba(167, 139, 250, 0.25);
+  color: #e0e7ff;
+  border: 1px solid rgba(167, 139, 250, 0.4);
+}
+
+.calm-badge {
+  background: rgba(251, 191, 36, 0.25);
+  color: #fef3c7;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+}
+
+.napper-leap-hero-title {
+  margin: 0;
+  font-size: 1.35rem;
+  font-weight: 800;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.napper-leap-hero-desc {
+  margin: 0.5rem 0 0.85rem;
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.78);
+  line-height: 1.45;
+}
+
+.napper-phase-footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+}
+
+.napper-phase-dot {
+  opacity: 0.4;
+}
+
+/* Linha do Tempo Horizontal dos 10 Saltos */
+.napper-leaps-timeline-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.napper-leaps-timeline-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.napper-timeline-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.napper-timeline-sub {
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.napper-leaps-scroll {
+  display: flex;
+  gap: 0.55rem;
+  overflow-x: auto;
+  padding-bottom: 0.4rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.napper-leaps-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.napper-leap-pill {
+  flex-shrink: 0;
+  min-width: 105px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+  padding: 0.65rem 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  text-align: left;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.napper-leap-pill-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.napper-leap-pill-num {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: #a78bfa;
+}
+
+.napper-leap-pill-sem {
+  font-size: 0.65rem;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.napper-leap-pill-name {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #f1f5f9;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.napper-leap-pill-ativo {
+  background: #272152;
+  border-color: #a78bfa;
+  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.35);
+}
+
+.napper-leap-pill-atual {
+  border-color: #fbbf24;
+}
+
+/* Card Detalhado do Salto */
+.napper-leap-details-card {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 22px;
+  padding: 1.25rem;
+  backdrop-filter: blur(14px);
+}
+
+.napper-leap-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 0.65rem;
+}
+
+.napper-leap-tag {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  display: block;
+}
+
+.napper-leap-name {
+  margin: 0.15rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: #ffffff;
+}
+
+.napper-leap-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(167, 139, 250, 0.12);
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  border-radius: 14px;
+  padding: 0.35rem 0.65rem;
+}
+
+.napper-score-num {
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #c4b5fd;
+}
+
+.napper-score-label {
+  font-size: 0.6rem;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+}
+
+.napper-leap-summary {
+  font-size: 0.82rem;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.45;
+  margin: 0 0 1rem;
+}
+
+/* Sub-abas do Salto */
+.napper-leap-subtabs {
+  display: flex;
+  gap: 0.45rem;
+  overflow-x: auto;
+  padding-bottom: 0.35rem;
+  margin-bottom: 1rem;
+  scrollbar-width: none;
+}
+
+.napper-leap-subtabs::-webkit-scrollbar {
+  display: none;
+}
+
+.napper-subtab-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.75rem;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 12px;
+  color: rgba(255, 255, 255, 0.65);
+  font-size: 0.74rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.napper-subtab-ativo {
+  background: #2e266a;
+  border-color: #a78bfa;
+  color: #ffffff;
+}
+
+/* Checklist de Habilidades */
+.napper-habs-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.napper-habs-intro {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.55);
+  margin: 0 0 0.35rem;
+}
+
+.napper-hab-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  padding: 0.75rem 0.85rem;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.napper-hab-item:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.napper-hab-checked {
+  background: rgba(52, 211, 153, 0.08);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+.napper-hab-checkbox {
+  width: 22px;
+  height: 22px;
+  border-radius: 7px;
+  border: 2px solid rgba(255, 255, 255, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 2px;
+  flex-shrink: 0;
+  color: #ffffff;
+  transition: all 0.15s;
+}
+
+.napper-hab-checkbox.checked {
+  background: #10b981;
+  border-color: #10b981;
+}
+
+.napper-hab-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.napper-hab-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.napper-hab-desc {
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.65);
+  line-height: 1.35;
+}
+
+.napper-hab-cat {
+  font-size: 0.62rem;
+  color: #a78bfa;
+  text-transform: uppercase;
+  font-weight: 600;
+  margin-top: 0.2rem;
+}
+
+/* Sinais e Dicas */
+.napper-sinais-group {
+  background: rgba(255, 255, 255, 0.03);
+  border-radius: 14px;
+  padding: 0.85rem;
+}
+
+.napper-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0 0 0.5rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.napper-group-text {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.7);
+  margin: 0 0 0.5rem;
+}
+
+.napper-list-bullets {
+  margin: 0;
+  padding-left: 1.2rem;
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.75);
+  line-height: 1.5;
+}
+
+/* Brincadeiras e Atividades */
+.napper-atv-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.napper-atv-card {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 14px;
+  padding: 0.85rem;
+}
+
+.napper-atv-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 0.35rem;
+}
+
+.napper-atv-title {
+  margin: 0;
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.napper-atv-duration {
+  font-size: 0.68rem;
+  color: #fbbf24;
+  font-weight: 600;
+  background: rgba(251, 191, 36, 0.12);
+  padding: 0.2rem 0.5rem;
+  border-radius: 10px;
+}
+
+.napper-atv-desc {
+  margin: 0;
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.7);
+  line-height: 1.4;
+}
+
+.napper-atv-materials {
+  margin-top: 0.45rem;
+  font-size: 0.7rem;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.napper-empty-text {
+  font-size: 0.76rem;
+  color: rgba(255, 255, 255, 0.45);
+  font-style: italic;
+}

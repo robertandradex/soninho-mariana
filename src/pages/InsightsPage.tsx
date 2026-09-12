@@ -5,46 +5,56 @@ import SaltosPage from './SaltosPage'
 import PadroesSono from '../components/PadroesSono'
 import RelatorioSemanal from '../components/RelatorioSemanal'
 
-type Aba = 'desenvolvimento' | 'padroes' | 'semana'
+type Aba = 'semanas_magicas' | 'padroes' | 'semana'
 
 export default function InsightsPage() {
-  const [aba, setAba] = useState<Aba>('desenvolvimento')
+  const [aba, setAba] = useState<Aba>('semanas_magicas')
 
   return (
-    <div className="app-shell">
-      <div className="page-content">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
+    <div className="app-shell napper-app-shell">
+      <div className="page-content napper-home">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+        >
+          {/* Header das Semanas Mágicas */}
+          <div className="napper-trends-header" style={{ marginBottom: '1rem' }}>
+            <h1 className="napper-trends-title">As Semanas Mágicas ✨</h1>
+            <p className="napper-trends-desc">
+              Saltos de desenvolvimento, marcos e o que esperar do sono da Mariana
+            </p>
+          </div>
 
-          <h1 className="page-titulo">Insights</h1>
-
-          {/* Abas */}
-          <div className="historico-abas historico-abas-scroll" style={{ marginBottom: '1.25rem' }}>
-            {([
-              { id: 'desenvolvimento', label: '🌱 Desenvolvimento' },
-              { id: 'padroes',        label: '📊 Padrões de Sono' },
-              { id: 'semana',         label: '📅 Semana' },
-            ] as { id: Aba; label: string }[]).map((a) => (
+          {/* Abas Deslizantes Estilo Napper */}
+          <div className="napper-tabs-scroll" style={{ marginBottom: '1.25rem' }}>
+            {[
+              { id: 'semanas_magicas', label: 'Semanas Mágicas', icon: '✨' },
+              { id: 'padroes', label: 'Padrões de Sono', icon: '📈' },
+              { id: 'semana', label: 'Relatório Semanal', icon: '📅' },
+            ].map((a) => (
               <button
                 key={a.id}
                 id={`btn-insights-${a.id}`}
-                className={`historico-aba-btn ${aba === a.id ? 'historico-aba-ativa' : ''}`}
-                onClick={() => setAba(a.id)}
+                className={`napper-tab-pill ${aba === a.id ? 'napper-tab-pill-ativo' : ''}`}
+                onClick={() => setAba(a.id as Aba)}
               >
-                {a.label}
+                <span className="napper-tab-ico">{a.icon}</span>
+                <span>{a.label}</span>
               </button>
             ))}
           </div>
 
-          {/* Conteúdo */}
+          {/* Conteúdo Dinâmico */}
           <AnimatePresence mode="wait">
             <motion.div
               key={aba}
-              initial={{ opacity: 0, x: 20 }}
+              initial={{ opacity: 0, x: 12 }}
               animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -20 }}
+              exit={{ opacity: 0, x: -12 }}
               transition={{ duration: 0.2 }}
             >
-              {aba === 'desenvolvimento' ? (
+              {aba === 'semanas_magicas' ? (
                 <SaltosPage />
               ) : aba === 'semana' ? (
                 <RelatorioSemanal />
@@ -53,9 +63,9 @@ export default function InsightsPage() {
               )}
             </motion.div>
           </AnimatePresence>
-
         </motion.div>
       </div>
+
       <BottomNav />
     </div>
   )
