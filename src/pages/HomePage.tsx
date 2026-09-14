@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useMemo } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
@@ -8,10 +8,12 @@ import CircadianClock from '../components/CircadianClock'
 import SleepButton from '../components/SleepButton'
 import LembretesCardHome from '../components/LembretesCardHome'
 import AcoesMaisAcessadas from '../components/AcoesMaisAcessadas'
+import SweetSpotCard from '../components/SweetSpotCard'
+import { calcularPrevisaoDinamica } from '../lib/motorSonoDinamico'
 import BottomNav from '../components/BottomNav'
 import { useNotificacoes } from '../hooks/useNotificacoes'
 import { usePushSubscription } from '../hooks/usePushSubscription'
-import { Moon, Sun, Clock, Bell } from 'lucide-react'
+import { Bell } from 'lucide-react'
 
 function tempoDecorrido(isoInicio: string): string {
   const diff = Math.floor((Date.now() - new Date(isoInicio).getTime()) / 60_000)
@@ -26,22 +28,7 @@ function tempoDecorrido(isoInicio: string): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`
 }
 
-function minutosAte(horaStr: string): string {
-  const [h, m] = horaStr.split(':').map(Number)
-  const agora = new Date()
-  const destino = new Date()
-  destino.setHours(h, m, 0, 0)
-  if (destino.getTime() < agora.getTime()) {
-    // Se já passou hoje, calcula para amanhã
-    destino.setDate(destino.getDate() + 1)
-  }
-  const diffMin = Math.round((destino.getTime() - agora.getTime()) / 60_000)
-  if (diffMin <= 1) return 'agora'
-  if (diffMin < 60) return `em ${diffMin}m`
-  const horas = Math.floor(diffMin / 60)
-  const minutos = diffMin % 60
-  return minutos > 0 ? `em ${horas}h ${minutos}m` : `em ${horas}h`
-}
+
 
 export default function HomePage() {
   const { bebeAtivo, sonoAtual, ultimoSono, previsaoVersion, carregandoBebe, realtimeConectado } = useBebe()
@@ -51,11 +38,21 @@ export default function HomePage() {
   // Subscreve ao Web Push quando permissão for granted
   usePushSubscription({ bebeId: bebeAtivo?.id, userId: user?.id })
 
-  const [timeline, setTimeline] = useState<EventoTimeline[]>([])
-  const [loadingPrevisao, setLoadingPrevisao] = useState(true)
+  const [, setTimeline] = useState<EventoTimeline[]>([])
+  const [, setLoadingPrevisao] = useState(true)
   const [ultimaFralda, setUltimaFralda] = useState<RegistroFralda | null>(null)
   const [ultimaAlim, setUltimaAlim] = useState<RegistroAmamentacao | null>(null)
-  const [, setTick] = useState(0)
+
+  const [tick, setTick] = useState(0)
+
+  // Previsão dinâmica pediátrica de sono (SweetSpot real baseado na idade)
+  const previsaoDinamica = useMemo(() => {
+    return calcularPrevisaoDinamica({
+      bebeAtivo,
+      sonoAtual,
+      ultimoSono,
+    })
+  }, [bebeAtivo, sonoAtual, ultimoSono, tick])
 
   // Atualiza contadores a cada 30 segundos
   useEffect(() => {
@@ -114,14 +111,7 @@ export default function HomePage() {
     carregarStatusRecente()
   }, [carregarPrevisao, carregarStatusRecente, previsaoVersion])
 
-  // Próxima soneca
-  const proximaSoneca = timeline.find(
-    (e): e is Extract<EventoTimeline, { evento: 'soneca' }> => e.evento === 'soneca'
-  )
-  const horaDormir = timeline.find(
-    (e): e is Extract<EventoTimeline, { evento: 'hora_de_dormir_prevista' }> =>
-      e.evento === 'hora_de_dormir_prevista'
-  )
+
 
   const nome = perfil?.nome?.split(' ')[0] ?? ''
     const horaAgora = new Date().getHours()
@@ -203,7 +193,7 @@ export default function HomePage() {
           transition={{ duration: 0.5, delay: 0.15 }}
         >
           <CircadianClock
-            timeline={timeline}
+            timeline={previsaoDinamica.timelineAdaptada}
             sonoAtual={sonoAtual}
             ultimoSono={ultimoSono}
           />
@@ -227,14 +217,12 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Chip 2: Próxima Soneca */}
+          {/* Chip 2: Próximo Sono / Soneca / Previsão Acordar */}
           <div className="napper-status-chip">
-            <span className="napper-chip-ico">⛅</span>
+            <span className="napper-chip-ico">{previsaoDinamica.iconeChip}</span>
             <div className="napper-chip-content">
-              <span className="napper-chip-label">Próx. Soneca</span>
-              <span className="napper-chip-val">
-                {proximaSoneca ? minutosAte(proximaSoneca.horaInicioPrevista) : 'A definir'}
-              </span>
+              <span className="napper-chip-label">{previsaoDinamica.labelChip}</span>
+              <span className="napper-chip-val">{previsaoDinamica.valorChip}</span>
             </div>
           </div>
 
@@ -270,59 +258,8 @@ export default function HomePage() {
           <SleepButton />
         </motion.div>
 
-        {/* 6. TIMELINE DE PREVISÃO DA ROTINA */}
-        {timeline.length > 0 && !loadingPrevisao && (
-          <motion.div
-            className="home-v2-timeline napper-timeline-card"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.3 }}
-          >
-            <div className="napper-timeline-header">
-              <Clock size={14} className="tl-icon-sun" />
-              <span>Rotina Prevista para Hoje</span>
-            </div>
-
-            <div className="napper-timeline-items">
-              {timeline.slice(0, 5).map((ev, i) => (
-                <div key={i} className="home-v2-tl-item">
-                  {ev.evento === 'acordou' && (
-                    <>
-                      <Sun size={12} className="tl-icon-sun" />
-                      <span className="tl-hora">{ev.hora}</span>
-                      <span className="tl-label">Acordou</span>
-                    </>
-                  )}
-                  {ev.evento === 'soneca' && (
-                    <>
-                      <Moon size={12} className="tl-icon-moon" />
-                      <span className="tl-hora">{ev.horaInicioPrevista}</span>
-                      <span className="tl-label">
-                        Soneca ~{ev.duracaoPrevistaMin}min
-                      </span>
-                    </>
-                  )}
-                  {ev.evento === 'hora_de_dormir_prevista' && (
-                    <>
-                      <Moon size={12} className="tl-icon-bed" />
-                      <span className="tl-hora">{ev.hora}</span>
-                      <span className="tl-label">Hora de dormir da noite</span>
-                    </>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {horaDormir && (
-              <div className="home-v2-dormir-noite">
-                <span>🌅</span>
-                <span>
-                  Hora ideal para dormir: <strong>{horaDormir.hora}</strong>
-                </span>
-              </div>
-            )}
-          </motion.div>
-        )}
+        {/* 6. SWEETSPOT & RITMO DE SONO ADAPTATIVO */}
+        <SweetSpotCard previsao={previsaoDinamica} />
 
         {/* 7. LEMBRETES DIÁRIOS (HORÁRIO FIXO + CHECKLIST) */}
         <motion.div
