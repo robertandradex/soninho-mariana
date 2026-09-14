@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
@@ -26,14 +27,34 @@ interface RegistroModalProps {
   onSalvo: () => void
 }
 
-// Converte Date para string no formato datetime-local
-function toDatetimeLocal(d: Date) {
+// Converte com segurança string datetime-local ou ISO para Date no fuso local (100% compatível com iOS Safari)
+export function parseDatetimeLocal(str: string): Date {
+  if (!str) return new Date()
+  const cleanStr = str.trim()
+  const match = cleanStr.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/)
+  if (match) {
+    const [, ano, mes, dia, hora, min, seg] = match
+    return new Date(
+      Number(ano),
+      Number(mes) - 1,
+      Number(dia),
+      Number(hora),
+      Number(min),
+      seg ? Number(seg) : 0
+    )
+  }
+  const d = new Date(cleanStr)
+  return isNaN(d.getTime()) ? new Date() : d
+}
+
+export function toDatetimeLocal(d: Date): string {
+  if (isNaN(d.getTime())) d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
-function toLocalDatetime(iso: string) {
-  return toDatetimeLocal(new Date(iso))
+export function toLocalDatetime(iso: string): string {
+  return toDatetimeLocal(parseDatetimeLocal(iso))
 }
 
 export default function RegistroModal({ config, onFechar, onSalvo }: RegistroModalProps) {
@@ -130,7 +151,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
     if (target === 'inicio') baseStr = sonoInicio
     if (target === 'fim') baseStr = sonoFim || toDatetimeLocal(new Date())
 
-    const d = new Date(baseStr)
+    const d = parseDatetimeLocal(baseStr)
     d.setMinutes(d.getMinutes() + deltaMin)
     const novoValor = toDatetimeLocal(d)
 
@@ -154,7 +175,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
     try {
       // 1. MODO ACORDAR (Finaliza sono ativo com contexto)
       if (config.modo === 'acordar') {
-        const fimIso = new Date(horario).toISOString()
+        const fimIso = parseDatetimeLocal(horario).toISOString()
         await registrarAcordou({
           horarioFim: fimIso,
           como_acordou: sonoComoAcordou,
@@ -169,8 +190,8 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
       // 2. MODO CRIAR
       if (config.modo === 'criar') {
         if (config.categoria === 'sono') {
-          const inicioIso = new Date(sonoInicio).toISOString()
-          const fimIso = sonoFim ? new Date(sonoFim).toISOString() : null
+          const inicioIso = parseDatetimeLocal(sonoInicio).toISOString()
+          const fimIso = sonoFim ? parseDatetimeLocal(sonoFim).toISOString() : null
 
           // Se tem fim preenchido, insere sono completo fechado
           if (fimIso) {
@@ -203,7 +224,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
           const payload: Record<string, unknown> = {
             bebe_id: bebeAtivo.id,
             tipo: tipoAlim,
-            horario: new Date(horario).toISOString(),
+            horario: parseDatetimeLocal(horario).toISOString(),
             registrado_por: user.id,
           }
           if (tipoAlim === 'peito') {
@@ -220,7 +241,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
           await supabase.from('fraldas').insert({
             bebe_id: bebeAtivo.id,
             tipo: tipoFralda,
-            horario: new Date(horario).toISOString(),
+            horario: parseDatetimeLocal(horario).toISOString(),
             observacao: observacao || null,
             registrado_por: user.id,
           })
@@ -232,7 +253,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
             volume_ml: ordVolume ? Number(ordVolume) : null,
             lado: ordLado,
             duracao_min: ordDuracao ? Number(ordDuracao) : null,
-            horario: new Date(horario).toISOString(),
+            horario: parseDatetimeLocal(horario).toISOString(),
             observacao: observacao || null,
             registrado_por: user.id,
           })
@@ -245,8 +266,8 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
           await supabase
             .from('sono')
             .update({
-              inicio: new Date(sonoInicio).toISOString(),
-              fim: sonoFim ? new Date(sonoFim).toISOString() : null,
+              inicio: parseDatetimeLocal(sonoInicio).toISOString(),
+              fim: sonoFim ? parseDatetimeLocal(sonoFim).toISOString() : null,
               tipo: sonoTipo,
               onde: sonoComo,
               como: sonoComo,
@@ -261,7 +282,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
         if (config.categoria === 'amamentacao') {
           const payload: Record<string, unknown> = {
             tipo: tipoAlim,
-            horario: new Date(horario).toISOString(),
+            horario: parseDatetimeLocal(horario).toISOString(),
           }
           if (tipoAlim === 'peito') {
             payload.lado = lado
@@ -282,7 +303,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
             .from('fraldas')
             .update({
               tipo: tipoFralda,
-              horario: new Date(horario).toISOString(),
+              horario: parseDatetimeLocal(horario).toISOString(),
               observacao: observacao || null,
             })
             .eq('id', config.registro.id)
@@ -295,7 +316,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
               volume_ml: ordVolume ? Number(ordVolume) : null,
               lado: ordLado,
               duracao_min: ordDuracao ? Number(ordDuracao) : null,
-              horario: new Date(horario).toISOString(),
+              horario: parseDatetimeLocal(horario).toISOString(),
               observacao: observacao || null,
             })
             .eq('id', config.registro.id)
@@ -366,7 +387,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
     { id: 'balanco', label: 'Balanço', emoji: '🧺' },
   ]
 
-  return (
+  const modalContent = (
     <motion.div
       className="modal-overlay"
       initial={{ opacity: 0 }}
@@ -930,4 +951,9 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
       </motion.div>
     </motion.div>
   )
+
+  if (typeof document !== 'undefined') {
+    return createPortal(modalContent, document.body)
+  }
+  return modalContent
 }

@@ -40,6 +40,7 @@ export default function QuickCards() {
       .from('amamentacao')
       .select('tipo, horario, lado, duracao_min, volume_ml, origem')
       .eq('bebe_id', bebeAtivo.id)
+      .lte('horario', new Date(Date.now() + 60_000).toISOString())
       .order('horario', { ascending: false })
       .limit(1)
 
@@ -56,6 +57,7 @@ export default function QuickCards() {
       .from('fraldas')
       .select('tipo, horario')
       .eq('bebe_id', bebeAtivo.id)
+      .lte('horario', new Date(Date.now() + 60_000).toISOString())
       .order('horario', { ascending: false })
       .limit(1)
 
@@ -69,6 +71,7 @@ export default function QuickCards() {
       .from('ordenha')
       .select('volume_ml, lado, horario')
       .eq('bebe_id', bebeAtivo.id)
+      .lte('horario', new Date(Date.now() + 60_000).toISOString())
       .order('horario', { ascending: false })
       .limit(1)
 
@@ -91,6 +94,10 @@ export default function QuickCards() {
 
   const tempoDecorrido = (horario: string) => {
     const diffMin = Math.floor((agora.getTime() - new Date(horario).getTime()) / 60_000)
+    if (diffMin < 0) {
+      if (diffMin >= -2) return 'agora mesmo'
+      return 'recente'
+    }
     if (diffMin < 1) return 'agora mesmo'
     if (diffMin < 60) return `há ${diffMin}min`
     const h = Math.floor(diffMin / 60)

@@ -14,6 +14,10 @@ import { Moon, Sun, Clock, Bell } from 'lucide-react'
 
 function tempoDecorrido(isoInicio: string): string {
   const diff = Math.floor((Date.now() - new Date(isoInicio).getTime()) / 60_000)
+  if (diff < 0) {
+    if (diff >= -2) return '< 1 min'
+    return 'recente'
+  }
   if (diff < 1) return '< 1 min'
   if (diff < 60) return `${diff} min`
   const h = Math.floor(diff / 60)
@@ -81,10 +85,13 @@ export default function HomePage() {
   const carregarStatusRecente = useCallback(async () => {
     if (!bebeAtivo) return
 
+    const ateAgora = new Date(Date.now() + 60_000).toISOString()
+
     const { data: fralda } = await supabase
       .from('fraldas')
       .select('*')
       .eq('bebe_id', bebeAtivo.id)
+      .lte('horario', ateAgora)
       .order('horario', { ascending: false })
       .limit(1)
       .maybeSingle()
@@ -94,6 +101,7 @@ export default function HomePage() {
       .from('amamentacao')
       .select('*')
       .eq('bebe_id', bebeAtivo.id)
+      .lte('horario', ateAgora)
       .order('horario', { ascending: false })
       .limit(1)
       .maybeSingle()
