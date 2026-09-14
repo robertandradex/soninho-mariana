@@ -1,3 +1,8 @@
+function toLocalDateKey(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
@@ -140,7 +145,7 @@ export default function HistoricoPage() {
   // CÁLCULOS ESTATÍSTICOS (ESTILO NAPPER)
   // =========================================================================
   const estatisticas = useMemo(() => {
-    // 1. Sono por dia
+    // 1. Mapeamento de dias no fuso local
     const diasMap: Record<
       string,
       {
@@ -148,20 +153,20 @@ export default function HistoricoPage() {
         diurnoMin: number
         noturnoMin: number
         sonecasCount: number
-        despertaresCount: number
+        noitesCount: number
       }
     > = {}
 
     for (let i = 0; i < diasFiltro; i++) {
       const d = new Date()
       d.setDate(d.getDate() - i)
-      const k = d.toISOString().slice(0, 10)
+      const k = toLocalDateKey(d)
       diasMap[k] = {
         totalMin: 0,
         diurnoMin: 0,
         noturnoMin: 0,
         sonecasCount: 0,
-        despertaresCount: 0,
+        noitesCount: 0,
       }
     }
 
@@ -176,10 +181,24 @@ export default function HistoricoPage() {
         0,
         Math.round((new Date(s.fim).getTime() - new Date(s.inicio).getTime()) / 60_000)
       )
-      const dia = s.inicio.slice(0, 10)
+      const dInicio = new Date(s.inicio)
+      const dia = toLocalDateKey(dInicio)
+      const horaLocal = dInicio.getHours()
+
+      // Classifica como sono noturno se marcado explicitamente como 'noite'
+      // OU se iniciou entre 20h e 07h da manhã (critério pediátrico de sono da noite)
+      const ehNoite = s.tipo === 'noite' || (horaLocal >= 20 || horaLocal < 7)
 
       totalGeralMin += duracaoMin
-      if (s.tipo === 'soneca') {
+
+      if (ehNoite) {
+        totalNoturnoMin += duracaoMin
+        if (diasMap[dia]) {
+          diasMap[dia].noturnoMin += duracaoMin
+          diasMap[dia].totalMin += duracaoMin
+          diasMap[dia].noitesCount++
+        }
+      } else {
         totalDiurnoMin += duracaoMin
         totalSonecas++
         if (diasMap[dia]) {
@@ -187,27 +206,60 @@ export default function HistoricoPage() {
           diasMap[dia].totalMin += duracaoMin
           diasMap[dia].sonecasCount++
         }
-      } else {
-        totalNoturnoMin += duracaoMin
-        if (diasMap[dia]) {
-          diasMap[dia].noturnoMin += duracaoMin
-          diasMap[dia].totalMin += duracaoMin
-        }
       }
     })
 
-    const diasValidos = Object.keys(diasMap).length || 1
+    // Calcula os dias reais com uso do app para não diluir por dias vazios antes da instalação
+    const todasDatas = [
+      ...registrosSono.map((s) => new Date(s.inicio).getTime()),
+      ...registrosFralda.map((f) => new Date(f.horario).getTime()),
+      ...registrosAlim.map((a) => new Date(a.horario).getTime()),
+    ].filter(Boolean)
+
+    const diasComDados = Object.values(diasMap).filter((d) => d.totalMin > 0).length || 1
+    let diasValidos = diasFiltro
+    if (todasDatas.length > 0) {
+      const menorData = Math.min(...todasDatas)
+      const diasDesdePrimeiro = Math.max(1, Math.ceil((Date.now() - menorData) / (24 * 3600 * 1000)))
+      diasValidos = Math.min(diasFiltro, Math.max(diasComDados, diasDesdePrimeiro))
+    }
+
+    const noitesComSono = Object.values(diasMap).filter((d) => d.noturnoMin > 0).length || 1
+    const diasComSoneca = Object.values(diasMap).filter((d) => d.diurnoMin > 0).length || 1
+
     const mediaTotalDiariaMin = Math.round(totalGeralMin / diasValidos)
-    const mediaDiurnoDiariaMin = Math.round(totalDiurnoMin / diasValidos)
-    const mediaNoturnoDiariaMin = Math.round(totalNoturnoMin / diasValidos)
-    const mediaSonecasPorDia = (totalSonecas / diasValidos).toFixed(1)
+    const mediaDiurnoDiariaMin = Math.round(totalDiurnoMin / diasComSoneca)
+    const mediaNoturnoPorNoiteMin = Math.round(totalNoturnoMin / noitesComSono)
+    const mediaSonecasPorDia = (totalSonecas / diasComSoneca).toFixed(1)
     const mediaDuracaoSonecaMin =
       totalSonecas > 0 ? Math.round(totalDiurnoMin / totalSonecas) : 0
 
     // Porcentagens para o Donut
     const totalSoma = totalDiurnoMin + totalNoturnoMin || 1
-    const pctDiurno = Math.round((totalDiurnoMin / totalSoma) * 100)
-    const pctNoturno = 100 - pctDiurno
+    const pctNoturno = Math.round((totalNoturnoMin / totalSoma) * 100)
+    const pctDiurno = 100 - pctNoturno
+
+    // Janelas Reais de Vigília entre sonos
+    const janelasMin: number[] = []
+    const sonosOrdenados = [...registrosSono]
+      .filter((s) => s.fim)
+      .sort((a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime())
+
+    for (let i = 0; i < sonosOrdenados.length - 1; i++) {
+      const sAtual = sonosOrdenados[i]
+      const sProx = sonosOrdenados[i + 1]
+      const fimAtual = new Date(sAtual.fim!).getTime()
+      const inicioProx = new Date(sProx.inicio).getTime()
+      const diffMin = Math.round((inicioProx - fimAtual) / 60_000)
+      if (diffMin >= 10 && diffMin <= 300) {
+        janelasMin.push(diffMin)
+      }
+    }
+    const mediaJanelaVigiliaMin =
+      janelasMin.length > 0
+        ? Math.round(janelasMin.reduce((a, b) => a + b, 0) / janelasMin.length)
+        : 90
+    const mediaTempoAcordadaMin = Math.max(0, 1440 - mediaTotalDiariaMin)
 
     // 2. Fraldas
     const fraldasTotal = registrosFralda.length
@@ -228,9 +280,12 @@ export default function HistoricoPage() {
       diasMap,
       mediaTotalDiariaMin,
       mediaDiurnoDiariaMin,
-      mediaNoturnoDiariaMin,
+      mediaNoturnoDiariaMin: mediaNoturnoPorNoiteMin,
+      mediaNoturnoPorNoiteMin,
       mediaSonecasPorDia,
       mediaDuracaoSonecaMin,
+      mediaJanelaVigiliaMin,
+      mediaTempoAcordadaMin,
       pctDiurno,
       pctNoturno,
       totalDiurnoMin,
@@ -483,7 +538,7 @@ export default function HistoricoPage() {
                 <div className="napper-trend-card">
                   <span className="trend-card-label">Janela Média de Vigília</span>
                   <h2 className="trend-card-hero">
-                    ~2h 00m
+                    ~{formatarMinutosEmHoras(estatisticas.mediaJanelaVigiliaMin)}
                     <span className="trend-card-unit">entre sonecas</span>
                   </h2>
                   <p className="trend-card-sub">
@@ -494,7 +549,7 @@ export default function HistoricoPage() {
                 <div className="napper-trend-card">
                   <span className="trend-card-label">Tempo Total Acordada</span>
                   <h2 className="trend-card-hero">
-                    {formatarMinutosEmHoras(1440 - estatisticas.mediaTotalDiariaMin)}
+                    {formatarMinutosEmHoras(estatisticas.mediaTempoAcordadaMin)}
                     <span className="trend-card-unit">/ dia</span>
                   </h2>
                 </div>

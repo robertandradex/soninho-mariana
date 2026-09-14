@@ -193,11 +193,16 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       .eq('bebe_id', bebeAtivo.id)
       .is('fim', null)
 
+    const dInicio = new Date(agora)
+    const horaLocal = dInicio.getHours()
+    const ehNoiteAuto = horaLocal >= 20 || horaLocal < 7
+    const tipoDefinido = opcoes?.tipo || (ehNoiteAuto ? 'noite' : 'soneca')
+
     const payload: Record<string, unknown> = {
       bebe_id: bebeAtivo.id,
       inicio: agora,
       fim: null,
-      tipo: opcoes?.tipo || 'soneca',
+      tipo: tipoDefinido,
       registrado_por: user.id,
     }
     if (opcoes?.como) payload.como = opcoes.como
