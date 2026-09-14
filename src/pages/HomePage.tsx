@@ -6,7 +6,8 @@ import { useAuth } from '../contexts/AuthContext'
 import type { EventoTimeline, RespostaPrever, RegistroFralda, RegistroAmamentacao } from '../types'
 import CircadianClock from '../components/CircadianClock'
 import SleepButton from '../components/SleepButton'
-import QuickCards from '../components/QuickCards'
+import LembretesCardHome from '../components/LembretesCardHome'
+import AcoesMaisAcessadas from '../components/AcoesMaisAcessadas'
 import BottomNav from '../components/BottomNav'
 import { useNotificacoes } from '../hooks/useNotificacoes'
 import { usePushSubscription } from '../hooks/usePushSubscription'
@@ -45,7 +46,7 @@ function minutosAte(horaStr: string): string {
 export default function HomePage() {
   const { bebeAtivo, sonoAtual, ultimoSono, previsaoVersion, carregandoBebe, realtimeConectado } = useBebe()
   const { perfil, user } = useAuth()
-  const { permissao, pedirPermissao, agendarSoneca } = useNotificacoes()
+  const { permissao, pedirPermissao, agendarSoneca, agendarLembretes } = useNotificacoes()
 
   // Subscreve ao Web Push quando permissão for granted
   usePushSubscription({ bebeId: bebeAtivo?.id, userId: user?.id })
@@ -323,14 +324,34 @@ export default function HomePage() {
           </motion.div>
         )}
 
-        {/* 7. QUICK CARDS DE ATIVIDADES */}
+        {/* 7. LEMBRETES DIÁRIOS (HORÁRIO FIXO + CHECKLIST) */}
         <motion.div
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.35 }}
         >
-          <p className="home-section-label">Acesso Rápido</p>
-          <QuickCards />
+          <LembretesCardHome
+            onAgendarNotificacoes={(lembretes) => {
+              if (bebeAtivo) agendarLembretes(lembretes, bebeAtivo.nome)
+            }}
+          />
+        </motion.div>
+
+        {/* 8. FUNÇÕES MAIS ACESSADAS (DINÂMICO PELO CASAL) */}
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.4 }}
+        >
+          <AcoesMaisAcessadas
+            onAbrirTodas={() => {
+              window.dispatchEvent(
+                new CustomEvent('mariana-abrir-acao', {
+                  detail: { acao: 'abrir-drawer' },
+                })
+              )
+            }}
+          />
         </motion.div>
 
         <div style={{ height: '5.5rem' }} />

@@ -306,14 +306,14 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                   />
                 </div>
                 <div className="ob-genero-row">
-                  {(['menina', 'menino', 'outro'] as const).map((g) => (
+                  {(['menina', 'menino'] as const).map((g) => (
                     <button
                       key={g}
                       id={`ob-btn-genero-${g}`}
                       className={`ob-chip ${dados.genero === g ? 'ob-chip-ativo' : ''}`}
                       onClick={() => atualizar('genero', g)}
                     >
-                      {g === 'menina' ? '👧 Menina' : g === 'menino' ? '👦 Menino' : '🌟 Outro'}
+                      {g === 'menina' ? '👧 Menina' : '👦 Menino'}
                     </button>
                   ))}
                 </div>

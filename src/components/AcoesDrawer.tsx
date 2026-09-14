@@ -1,5 +1,6 @@
 import { motion, AnimatePresence } from 'framer-motion'
 import { X } from 'lucide-react'
+import { registrarUsoAcao } from '../utils/frequenciaAcoes'
 
 export type AcaoNapper =
   | 'acordou'
@@ -13,6 +14,8 @@ export type AcaoNapper =
   | 'fralda'
   | 'temperatura'
   | 'medicamento'
+  | 'crescimento'
+  | 'lembrete'
 
 interface AcoesDrawerProps {
   aberto: boolean
@@ -139,6 +142,24 @@ export default function AcoesDrawer({
       corBorda: 'rgba(74, 222, 128, 0.35)',
       corTexto: '#86efac',
     },
+    {
+      id: 'crescimento',
+      titulo: 'Peso & Altura',
+      subtitulo: 'Curva SBP/OMS',
+      icone: '📏',
+      bg: 'rgba(236, 72, 153, 0.12)',
+      corBorda: 'rgba(236, 72, 153, 0.35)',
+      corTexto: '#f472b6',
+    },
+    {
+      id: 'lembrete',
+      titulo: 'Lembretes',
+      subtitulo: 'Agendar rotina',
+      icone: '⏰',
+      bg: 'rgba(168, 85, 247, 0.12)',
+      corBorda: 'rgba(168, 85, 247, 0.35)',
+      corTexto: '#c084fc',
+    },
   ]
 
   return (
@@ -194,6 +215,7 @@ export default function AcoesDrawer({
                   }}
                   whileTap={{ scale: 0.94 }}
                   onClick={() => {
+                    registrarUsoAcao(item.id)
                     onSelecionarAcao(item.id)
                     onFechar()
                   }}

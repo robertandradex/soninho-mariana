@@ -178,10 +178,10 @@ export default function PerfilPage() {
 
                   <label className="modal-label">Gênero</label>
                   <div className="modal-chips">
-                    {(['menina','menino','outro'] as const).map(g => (
+                    {(['menina', 'menino'] as const).map(g => (
                       <button key={g} className={`ob-chip ${bebeGenero===g?'ob-chip-ativo':''}`}
                         onClick={() => setBebeGenero(g)}>
-                        {g==='menina'?'👧':g==='menino'?'👦':'🧒'} {g.charAt(0).toUpperCase()+g.slice(1)}
+                        {g === 'menina' ? '👧 Menina' : '👦 Menino'}
                       </button>
                     ))}
                   </div>

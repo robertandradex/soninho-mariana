@@ -1,10 +1,13 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Home, BarChart2, Lightbulb, CalendarDays, Plus } from 'lucide-react'
 import { motion } from 'framer-motion'
 import AcoesDrawer from './AcoesDrawer'
 import type { AcaoNapper } from './AcoesDrawer'
 import RegistroModal from './RegistroModal'
+import MedidaModal from './MedidaModal'
+import LembreteModal from './LembreteModal'
+import { AnimatePresence } from 'framer-motion'
 import type { TipoModal } from './RegistroModal'
 import { useBebe } from '../contexts/BebeContext'
 
@@ -12,6 +15,23 @@ export default function BottomNav() {
   const { sonoAtual, ultimoSono, recarregarBebe } = useBebe()
   const [drawerAberto, setDrawerAberto] = useState(false)
   const [modalConfig, setModalConfig] = useState<TipoModal | null>(null)
+  const [medidaModalAberto, setMedidaModalAberto] = useState(false)
+  const [lembreteModalAberto, setLembreteModalAberto] = useState(false)
+
+  // Ouve eventos de abertura de ação vindos de qualquer parte do app
+  useEffect(() => {
+    const handler = (e: Event) => {
+      const custom = e as CustomEvent<{ acao: string }>
+      const id = custom.detail?.acao
+      if (id === 'abrir-drawer') {
+        setDrawerAberto(true)
+      } else if (id) {
+        handleAcaoNapper(id as AcaoNapper)
+      }
+    }
+    window.addEventListener('mariana-abrir-acao', handler)
+    return () => window.removeEventListener('mariana-abrir-acao', handler)
+  }, [])
 
   const dormindo = sonoAtual !== null
 
@@ -64,6 +84,13 @@ export default function BottomNav() {
         setModalConfig({ modo: 'criar', categoria: 'fralda' })
         break
 
+      case 'crescimento':
+        setMedidaModalAberto(true)
+        break
+
+      case 'lembrete':
+        setLembreteModalAberto(true)
+        break
       case 'solidos':
       case 'temperatura':
       case 'medicamento':
@@ -179,6 +206,30 @@ export default function BottomNav() {
           }}
         />
       )}
+      {/* Modal de Peso e Altura (Curva SBP/OMS) */}
+      <AnimatePresence>
+        {medidaModalAberto && (
+          <MedidaModal
+            onFechar={() => setMedidaModalAberto(false)}
+            onSalvo={() => {
+              setMedidaModalAberto(false)
+              recarregarBebe()
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Modal de Lembretes */}
+      <AnimatePresence>
+        {lembreteModalAberto && (
+          <LembreteModal
+            onFechar={() => setLembreteModalAberto(false)}
+            onSalvo={() => {
+              setLembreteModalAberto(false)
+            }}
+          />
+        )}
+      </AnimatePresence>
     </>
   )
 }

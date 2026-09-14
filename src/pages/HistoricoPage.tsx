@@ -6,6 +6,7 @@ import { useBebe } from '../contexts/BebeContext'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import type { RegistroSono, RegistroAmamentacao, RegistroFralda, RegistroOrdenha } from '../types'
 import BottomNav from '../components/BottomNav'
+import CurvaCrescimento from '../components/CurvaCrescimento'
 import RegistroModal from '../components/RegistroModal'
 import type { TipoModal } from '../components/RegistroModal'
 import { Pencil, RefreshCw, Clock } from 'lucide-react'
@@ -17,6 +18,7 @@ function toLocalDateKey(d: Date): string {
 }
 type AbaNapper =
   | 'resumo'
+  | 'crescimento'
   | 'sonecas'
   | 'vigilia'
   | 'noite'
@@ -26,6 +28,7 @@ type AbaNapper =
 
 const ABAS: { id: AbaNapper; label: string; icon: string }[] = [
   { id: 'resumo', label: 'Resumo', icon: '📊' },
+  { id: 'crescimento', label: 'Crescimento', icon: '📏' },
   { id: 'sonecas', label: 'Sonecas', icon: '⛅' },
   { id: 'vigilia', label: 'Janelas', icon: '⏱️' },
   { id: 'noite', label: 'Noite', icon: '🌙' },
@@ -547,6 +550,10 @@ export default function HistoricoPage() {
             {/* ========================================================
                 ABA 1: RESUMO DO SONO (Prints 9 e 10)
                 ======================================================== */}
+            {abaAtiva === 'crescimento' && (
+              <CurvaCrescimento />
+            )}
+
             {abaAtiva === 'resumo' && (
               <div className="napper-tab-content">
                 {/* Card 1: Sono Total Diário + Gráfico de Barras */}

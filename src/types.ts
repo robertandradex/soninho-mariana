@@ -11,7 +11,7 @@ export interface Bebe {
   id: string
   nome: string
   data_nascimento: string // YYYY-MM-DD
-  genero: 'menino' | 'menina' | 'outro' | null
+  genero: 'menino' | 'menina' | null
   aleitamento: 'exclusivo' | 'misto' | 'formula' | 'nenhum' | null
   peso_kg: number | null
   altura_cm: number | null
@@ -110,7 +110,7 @@ export interface RespostaPrever {
 export interface DadosOnboarding {
   nomeBebe: string
   dataNascimento: string
-  genero: 'menino' | 'menina' | 'outro' | ''
+  genero: 'menino' | 'menina' | ''
   nomeResponsavel: string
   papel: 'mae' | 'pai' | 'outro' | ''
   primeiroFilho: boolean | null

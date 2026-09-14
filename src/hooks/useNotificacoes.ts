@@ -11,11 +11,21 @@ interface EventoAgendaNotif {
   data_hora: string  // ISO string
 }
 
+export interface EventoNotifLembrete {
+  id: string
+  titulo: string
+  descricao?: string | null
+  data_hora: string
+  recorrencia?: string
+  ativo?: boolean
+}
+
 interface UseNotificacoesResult {
   permissao: PermissaoNotif
   pedirPermissao: () => Promise<void>
   agendarSoneca: (timeline: EventoTimeline[], nomeBebe: string) => void
   agendarCompromissos: (eventos: EventoAgendaNotif[]) => void
+  agendarLembretes: (lembretes: EventoNotifLembrete[], nomeBebe: string) => void
   cancelar: () => void
 }
 
@@ -154,7 +164,49 @@ export function useNotificacoes(): UseNotificacoesResult {
     }
   }, [])
 
-  return { permissao, pedirPermissao, agendarSoneca, agendarCompromissos, cancelar }
+  /**
+   * Agenda notificações para lembretes diários e pontuais:
+   * Calcula os horários de disparo nas próximas 24h e agenda no browser/SW.
+   */
+  const agendarLembretes = useCallback((lembretes: EventoNotifLembrete[], nomeBebe: string) => {
+    if (Notification.permission !== 'granted') return
+
+    for (const lemb of lembretes) {
+      if (lemb.ativo === false) continue
+
+      const d = new Date(lemb.data_hora)
+      const h = d.getHours()
+      const m = d.getMinutes()
+
+      const alvoHoje = new Date()
+      alvoHoje.setHours(h, m, 0, 0)
+
+      let msAviso = alvoHoje.getTime() - Date.now()
+
+      // Se é diário e já passou da hora hoje, calcula para amanhã
+      if (lemb.recorrencia === 'diaria' && msAviso < 0) {
+        alvoHoje.setDate(alvoHoje.getDate() + 1)
+        msAviso = alvoHoje.getTime() - Date.now()
+      }
+
+      // Agenda se estiver na janela das próximas 24h
+      if (msAviso > 0 && msAviso < 24 * 3600_000) {
+        const horaFormatada = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+        const t = setTimeout(() => {
+          mostrarNotificacao(
+            `⏰ Lembrete: ${lemb.titulo}`,
+            lemb.descricao
+              ? `${lemb.descricao} • Horário marcado (${horaFormatada}) para cuidar de ${nomeBebe}.`
+              : `Hora marcada (${horaFormatada}) para cuidar de ${nomeBebe}.`,
+            `lembrete-${lemb.id}`
+          )
+        }, msAviso)
+        timersRef.current.push(t)
+      }
+    }
+  }, [])
+
+  return { permissao, pedirPermissao, agendarSoneca, agendarCompromissos, agendarLembretes, cancelar }
 }
 
 // ── Helper: mostra notificação via SW (background) ou Notification API ──
