@@ -8,7 +8,7 @@ import type { RegistroSono, RegistroAmamentacao, RegistroFralda, RegistroOrdenha
 import BottomNav from '../components/BottomNav'
 import RegistroModal from '../components/RegistroModal'
 import type { TipoModal } from '../components/RegistroModal'
-import { Pencil, RefreshCw } from 'lucide-react'
+import { Pencil, RefreshCw, Clock } from 'lucide-react'
 
 
 function toLocalDateKey(d: Date): string {
@@ -45,9 +45,7 @@ function formatHora(iso: string) {
   return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 }
 
-function formatData(iso: string) {
-  return new Date(iso).toLocaleDateString('pt-BR', { weekday: 'short', day: 'numeric', month: 'short' })
-}
+
 
 export default function HistoricoPage() {
   const { bebeAtivo } = useBebe()
@@ -304,6 +302,159 @@ export default function HistoricoPage() {
   }, [registrosSono, registrosFralda, registrosAlim, diasFiltro])
 
   // Array dos últimos dias para desenhar as barras
+  // -------------------------------------------------------------------------
+  // TIMELINE UNIFICADA E AGRUPADA POR DIA (ESTILO NAPPER / APPLE HEALTH)
+  // -------------------------------------------------------------------------
+  type EventoHistorico = {
+    id: string
+    categoria: 'sono' | 'amamentacao' | 'fralda'
+    horario: string
+    titulo: string
+    subtitulo: string
+    horarioFormatado: string
+    duracaoStr: string
+    emAndamento?: boolean
+    tags: string[]
+    observacao?: string | null
+    icone: string
+    iconClass: string
+    cardClass: string
+    metricClass: string
+    registroOriginal: any
+  }
+
+  const timelineEventos = useMemo<EventoHistorico[]>(() => {
+    const lista: EventoHistorico[] = []
+
+    if (filtroCategoria === 'todos' || filtroCategoria === 'sono') {
+      registrosSono.forEach((s) => {
+        const emAndamento = !s.fim
+        const durMin = s.fim
+          ? Math.max(0, Math.round((new Date(s.fim).getTime() - new Date(s.inicio).getTime()) / 60_000))
+          : 0
+        const duracaoStr = emAndamento ? 'Em andamento' : formatarMinutosEmHoras(durMin)
+        const dInicio = new Date(s.inicio)
+        const horaLocal = dInicio.getHours()
+        const ehNoite = s.tipo === 'noite' || (horaLocal >= 20 || horaLocal < 7)
+
+        const tags: string[] = []
+        if (s.como) tags.push(s.como === 'berco' ? 'Berço' : s.como === 'colo' ? 'Colo' : s.como)
+        if (s.humor) {
+          const humorMap: Record<string, string> = { bom_humor: '😄 Bom humor', mau_humor: '🥺 Inquieto', calmo: '😐 Calmo' }
+          if (humorMap[s.humor]) tags.push(humorMap[s.humor])
+        }
+
+        lista.push({
+          id: s.id,
+          categoria: 'sono',
+          horario: s.inicio,
+          titulo: ehNoite ? 'Sono da Noite' : 'Soneca Diurna',
+          subtitulo: s.onde ? `No ${s.onde}` : ehNoite ? 'Descanso noturno' : 'Soneca do dia',
+          horarioFormatado: s.fim
+            ? `${formatHora(s.inicio)} às ${formatHora(s.fim)}`
+            : `${formatHora(s.inicio)} (em andamento)`,
+          duracaoStr,
+          emAndamento,
+          tags,
+          observacao: s.observacao,
+          icone: ehNoite ? '🌙' : '☀️',
+          iconClass: ehNoite ? 'historico-card-icon-noite' : 'historico-card-icon-soneca',
+          cardClass: ehNoite ? 'historico-card-sono-noite' : 'historico-card-sono-soneca',
+          metricClass: emAndamento ? 'historico-metric-ongoing' : ehNoite ? 'historico-metric-noite' : 'historico-metric-soneca',
+          registroOriginal: s,
+        })
+      })
+    }
+
+    if (filtroCategoria === 'todos' || filtroCategoria === 'alim') {
+      registrosAlim.forEach((a) => {
+        const tags: string[] = []
+        if (a.tipo === 'peito') {
+          if (a.lado) tags.push(`Lado ${a.lado}`)
+        } else {
+          if (a.origem) tags.push(a.origem === 'formula' ? 'Fórmula' : 'Leite Materno')
+        }
+
+        let duracaoStr = ''
+        if (a.tipo === 'peito') {
+          duracaoStr = a.duracao_min ? `${a.duracao_min} min` : 'Peito'
+        } else {
+          duracaoStr = a.volume_ml ? `${a.volume_ml} ml` : 'Mamadeira'
+        }
+
+        lista.push({
+          id: a.id,
+          categoria: 'amamentacao',
+          horario: a.horario,
+          titulo: a.tipo === 'peito' ? 'Amamentação no Peito' : 'Mamadeira',
+          subtitulo: a.tipo === 'peito'
+            ? [a.lado ? `Lado ${a.lado}` : null, a.duracao_min ? `${a.duracao_min}min` : null].filter(Boolean).join(' • ') || 'Amamentação'
+            : [a.volume_ml ? `${a.volume_ml}ml` : null, a.origem === 'formula' ? 'Fórmula' : a.origem].filter(Boolean).join(' • ') || 'Mamadeira',
+          horarioFormatado: formatHora(a.horario),
+          duracaoStr,
+          tags,
+          observacao: undefined,
+          icone: a.tipo === 'peito' ? '🤱' : '🍼',
+          iconClass: a.tipo === 'peito' ? 'historico-card-icon-alim-peito' : 'historico-card-icon-alim-mamadeira',
+          cardClass: 'historico-card-alim',
+          metricClass: 'historico-metric-alim',
+          registroOriginal: a,
+        })
+      })
+    }
+
+    if (filtroCategoria === 'todos' || filtroCategoria === 'fralda') {
+      registrosFralda.forEach((f) => {
+        const tipoLabel = f.tipo === 'xixi' ? 'Xixi' : f.tipo === 'coco' ? 'Cocô' : 'Mista (Xixi + Cocô)'
+        const duracaoStr = f.tipo === 'xixi' ? '💧 Molhada' : f.tipo === 'coco' ? '💩 Suja' : '💧💩 Mista'
+
+        lista.push({
+          id: f.id,
+          categoria: 'fralda',
+          horario: f.horario,
+          titulo: `Troca de Fralda (${tipoLabel})`,
+          subtitulo: f.tipo === 'xixi' ? 'Fralda de xixi' : f.tipo === 'coco' ? 'Fralda de cocô' : 'Fralda mista',
+          horarioFormatado: formatHora(f.horario),
+          duracaoStr,
+          tags: [tipoLabel],
+          observacao: f.observacao,
+          icone: f.tipo === 'xixi' ? '💧' : f.tipo === 'coco' ? '💩' : '💧',
+          iconClass: 'historico-card-icon-fralda',
+          cardClass: 'historico-card-fralda',
+          metricClass: 'historico-metric-fralda',
+          registroOriginal: f,
+        })
+      })
+    }
+
+    lista.sort((a, b) => new Date(b.horario).getTime() - new Date(a.horario).getTime())
+    return lista
+  }, [registrosSono, registrosAlim, registrosFralda, filtroCategoria])
+
+  const gruposPorDia = useMemo(() => {
+    const grupos: Record<string, { diaFormatado: string; eventos: EventoHistorico[] }> = {}
+    const hojeStr = toLocalDateKey(new Date())
+    const ontem = new Date()
+    ontem.setDate(ontem.getDate() - 1)
+    const ontemStr = toLocalDateKey(ontem)
+
+    timelineEventos.forEach((ev) => {
+      const d = new Date(ev.horario)
+      const key = toLocalDateKey(d)
+      if (!grupos[key]) {
+        let label = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'short' })
+        label = label.charAt(0).toUpperCase() + label.slice(1)
+        if (key === hojeStr) label = `Hoje • ${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}`
+        else if (key === ontemStr) label = `Ontem • ${d.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })}`
+
+        grupos[key] = { diaFormatado: label, eventos: [] }
+      }
+      grupos[key].eventos.push(ev)
+    })
+
+    return Object.entries(grupos).sort(([a], [b]) => b.localeCompare(a))
+  }, [timelineEventos])
+
   const listaDiasGrafico = useMemo(() => {
     return Object.entries(estatisticas.diasMap)
       .sort(([a], [b]) => a.localeCompare(b))
@@ -649,134 +800,94 @@ export default function HistoricoPage() {
                 ======================================================== */}
             {abaAtiva === 'registros' && (
               <div className="napper-tab-content">
-                {/* Filtro rápido por tipo de registro */}
-                <div className="modal-chips" style={{ marginBottom: '1rem' }}>
+                {/* Filtro rápido por tipo de registro com contador dinâmico */}
+                <div className="historico-filter-chips">
                   {[
-                    { id: 'todos', label: 'Todos' },
-                    { id: 'sono', label: '💤 Sono' },
-                    { id: 'alim', label: '🍼 Alimentação' },
-                    { id: 'fralda', label: '🩲 Fraldas' },
+                    { id: 'todos', label: 'Todos', count: registrosSono.length + registrosAlim.length + registrosFralda.length },
+                    { id: 'sono', label: '💤 Sono', count: registrosSono.length },
+                    { id: 'alim', label: '🍼 Alimentação', count: registrosAlim.length },
+                    { id: 'fralda', label: '🩲 Fraldas', count: registrosFralda.length },
                   ].map((f) => (
                     <button
                       key={f.id}
-                      className={`ob-chip ${filtroCategoria === f.id ? 'ob-chip-ativo' : ''}`}
+                      className={`historico-filter-chip ${filtroCategoria === f.id ? 'active' : ''}`}
                       onClick={() => setFiltroCategoria(f.id as any)}
                     >
-                      {f.label}
+                      <span>{f.label}</span>
+                      <span className="filter-count-badge">{f.count}</span>
                     </button>
                   ))}
                 </div>
 
-                {/* Lista de registros de sono */}
-                {(filtroCategoria === 'todos' || filtroCategoria === 'sono') && (
-                  <div className="napper-records-group">
-                    <h4 className="napper-records-group-title">Registros de Sono</h4>
-                    {registrosSono.length === 0 ? (
-                      <p className="historico-vazio">Nenhum sono registrado no período.</p>
-                    ) : (
-                      registrosSono.slice(0, 20).map((s) => (
-                        <div
-                          key={s.id}
-                          className="historico-card"
-                          onClick={() => setModalConfig({ modo: 'editar', categoria: 'sono', registro: s })}
-                        >
-                          <div className="historico-card-icon">
-                            {s.tipo === 'noite' ? '🌙' : '⛅'}
-                          </div>
-                          <div className="historico-card-info">
-                            <p className="historico-card-tipo">
-                              {s.tipo === 'noite' ? 'Sono da Noite' : 'Soneca'}
-                              {s.como && <span className="historico-card-badge"> • {s.como}</span>}
-                              {s.humor && (
-                                <span className="historico-card-badge">
-                                  {s.humor === 'bom_humor' ? ' • 😄' : s.humor === 'mau_humor' ? ' • 🥺' : ' • 😐'}
+                {/* Linha do tempo agrupada por dia */}
+                <div className="historico-timeline-wrap">
+                  {gruposPorDia.length === 0 ? (
+                    <div className="historico-vazio-card">
+                      <span className="vazio-emoji">📋</span>
+                      <h4>Nenhuma atividade registrada</h4>
+                      <p>Não encontramos registros para este filtro no período de {diasFiltro} dias.</p>
+                    </div>
+                  ) : (
+                    gruposPorDia.map(([diaKey, grupo]) => (
+                      <div key={diaKey} className="historico-day-group">
+                        <div className="historico-day-header">
+                          <span className="historico-day-title">
+                            📅 {grupo.diaFormatado}
+                          </span>
+                          <span className="historico-day-badge">
+                            {grupo.eventos.length} {grupo.eventos.length === 1 ? 'atividade' : 'atividades'}
+                          </span>
+                        </div>
+
+                        <div className="historico-cards-list">
+                          {grupo.eventos.map((ev) => (
+                            <motion.div
+                              key={ev.id}
+                              className={`historico-card-item ${ev.cardClass}`}
+                              onClick={() => setModalConfig({ modo: 'editar', categoria: ev.categoria, registro: ev.registroOriginal })}
+                              whileHover={{ scale: 1.01, y: -2 }}
+                              whileTap={{ scale: 0.98 }}
+                            >
+                              <div className={`historico-card-icon-wrap ${ev.iconClass}`}>
+                                {ev.icone}
+                              </div>
+
+                              <div className="historico-card-body">
+                                <div className="historico-card-top-row">
+                                  <span className="historico-card-title">{ev.titulo}</span>
+                                  {ev.tags.map((t, idx) => (
+                                    <span key={idx} className="historico-card-tag">{t}</span>
+                                  ))}
+                                </div>
+
+                                <div className="historico-card-time-row">
+                                  <Clock size={13} className="historico-clock-icon" />
+                                  <span>{ev.horarioFormatado}</span>
+                                </div>
+
+                                {ev.observacao && (
+                                  <p className="historico-card-obs" title={ev.observacao}>
+                                    💬 &ldquo;{ev.observacao}&rdquo;
+                                  </p>
+                                )}
+                              </div>
+
+                              <div className="historico-card-right">
+                                <span className={`historico-metric-pill ${ev.metricClass}`}>
+                                  {ev.emAndamento && <span className="historico-ongoing-dot" />}
+                                  {ev.duracaoStr}
                                 </span>
-                              )}
-                            </p>
-                            <p className="historico-card-hora">
-                              {formatData(s.inicio)} • {formatHora(s.inicio)}
-                              {s.fim ? ` às ${formatHora(s.fim)}` : ' (em andamento)'}
-                            </p>
-                            {s.observacao && (
-                              <p className="historico-card-obs">{s.observacao}</p>
-                            )}
-                          </div>
-                          <button className="historico-card-btn-edit" aria-label="Editar">
-                            <Pencil size={15} />
-                          </button>
+                                <span className="historico-edit-indicator">
+                                  <Pencil size={12} /> Editar
+                                </span>
+                              </div>
+                            </motion.div>
+                          ))}
                         </div>
-                      ))
-                    )}
-                  </div>
-                )}
-
-                {/* Lista de registros de alimentação */}
-                {(filtroCategoria === 'todos' || filtroCategoria === 'alim') && (
-                  <div className="napper-records-group">
-                    <h4 className="napper-records-group-title">Alimentação & Amamentação</h4>
-                    {registrosAlim.length === 0 ? (
-                      <p className="historico-vazio">Nenhuma mamada registrada no período.</p>
-                    ) : (
-                      registrosAlim.slice(0, 15).map((a) => (
-                        <div
-                          key={a.id}
-                          className="historico-card"
-                          onClick={() => setModalConfig({ modo: 'editar', categoria: 'amamentacao', registro: a })}
-                        >
-                          <div className="historico-card-icon">
-                            {a.tipo === 'peito' ? '🤱' : '🍼'}
-                          </div>
-                          <div className="historico-card-info">
-                            <p className="historico-card-tipo">
-                              {a.tipo === 'peito' ? 'Peito' : 'Mamadeira'}
-                              {a.tipo === 'peito' && a.lado && ` • ${a.lado}`}
-                              {a.duracao_min && ` • ${a.duracao_min} min`}
-                              {a.volume_ml && ` • ${a.volume_ml} ml`}
-                            </p>
-                            <p className="historico-card-hora">
-                              {formatData(a.horario)} • {formatHora(a.horario)}
-                            </p>
-                          </div>
-                          <button className="historico-card-btn-edit" aria-label="Editar">
-                            <Pencil size={15} />
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
-
-                {/* Lista de registros de fralda */}
-                {(filtroCategoria === 'todos' || filtroCategoria === 'fralda') && (
-                  <div className="napper-records-group">
-                    <h4 className="napper-records-group-title">Fraldas</h4>
-                    {registrosFralda.length === 0 ? (
-                      <p className="historico-vazio">Nenhuma fralda registrada no período.</p>
-                    ) : (
-                      registrosFralda.slice(0, 15).map((f) => (
-                        <div
-                          key={f.id}
-                          className="historico-card"
-                          onClick={() => setModalConfig({ modo: 'editar', categoria: 'fralda', registro: f })}
-                        >
-                          <div className="historico-card-icon">🩲</div>
-                          <div className="historico-card-info">
-                            <p className="historico-card-tipo">
-                              {f.tipo === 'xixi' ? '💧 Xixi' : f.tipo === 'coco' ? '💩 Cocô' : '💧💩 Mista'}
-                            </p>
-                            <p className="historico-card-hora">
-                              {formatData(f.horario)} • {formatHora(f.horario)}
-                            </p>
-                            {f.observacao && <p className="historico-card-obs">{f.observacao}</p>}
-                          </div>
-                          <button className="historico-card-btn-edit" aria-label="Editar">
-                            <Pencil size={15} />
-                          </button>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                )}
+                      </div>
+                    ))
+                  )}
+                </div>
               </div>
             )}
           </div>

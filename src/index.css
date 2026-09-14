@@ -3266,3 +3266,366 @@ input {
   align-items: center !important;
   justify-content: center !important;
 }
+
+
+/* =========================================================================
+   HISTÓRICO PREMIUM - TIMELINE E CARDS ESTILO NAPPER / APPLE HEALTH
+   ========================================================================= */
+
+.historico-filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.4rem;
+  margin-bottom: 1.25rem;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.historico-filter-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.historico-filter-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  touch-action: manipulation;
+}
+
+.historico-filter-chip:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #f1f5f9;
+  border-color: rgba(255, 255, 255, 0.2);
+}
+
+.historico-filter-chip.active {
+  background: linear-gradient(135deg, rgba(167, 139, 250, 0.25) 0%, rgba(124, 58, 237, 0.35) 100%);
+  border-color: rgba(167, 139, 250, 0.5);
+  color: #f5f3ff;
+  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.25);
+}
+
+.filter-count-badge {
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 0.1rem 0.45rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #e2e8f0;
+}
+
+.historico-filter-chip.active .filter-count-badge {
+  background: rgba(167, 139, 250, 0.4);
+  color: #ffffff;
+}
+
+.historico-timeline-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 1.6rem;
+}
+
+.historico-day-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.historico-day-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.2rem 0.4rem;
+}
+
+.historico-day-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #f8fafc;
+}
+
+.historico-day-badge {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #c4b5fd;
+  background: rgba(167, 139, 250, 0.12);
+  border: 1px solid rgba(167, 139, 250, 0.25);
+  padding: 0.18rem 0.6rem;
+  border-radius: 9999px;
+}
+
+.historico-cards-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+/* Card Principal */
+.historico-card-item {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  background: rgba(20, 18, 40, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 20px;
+  padding: 0.95rem 1.15rem;
+  cursor: pointer;
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: hidden;
+  touch-action: manipulation;
+}
+
+.historico-card-item::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 4px;
+  background: transparent;
+  transition: background 0.2s ease;
+}
+
+.historico-card-item:hover {
+  background: rgba(28, 25, 54, 0.92);
+  border-color: rgba(167, 139, 250, 0.35);
+  transform: translateY(-1.5px);
+  box-shadow: 0 8px 24px rgba(124, 58, 237, 0.18);
+}
+
+.historico-card-item:active {
+  transform: scale(0.985);
+}
+
+/* Borda lateral colorida */
+.historico-card-sono-noite::before { background: #8b5cf6; }
+.historico-card-sono-soneca::before { background: #f59e0b; }
+.historico-card-alim::before { background: #06b6d4; }
+.historico-card-fralda::before { background: #10b981; }
+
+/* Ícones com iluminação */
+.historico-card-icon-wrap {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.4rem;
+  flex-shrink: 0;
+}
+
+.historico-card-icon-noite {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.28) 0%, rgba(99, 102, 241, 0.38) 100%);
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  box-shadow: 0 0 14px rgba(139, 92, 246, 0.25);
+}
+
+.historico-card-icon-soneca {
+  background: linear-gradient(135deg, rgba(245, 158, 11, 0.28) 0%, rgba(217, 119, 6, 0.38) 100%);
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  box-shadow: 0 0 14px rgba(245, 158, 11, 0.25);
+}
+
+.historico-card-icon-alim-peito {
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.28) 0%, rgba(219, 39, 119, 0.38) 100%);
+  border: 1px solid rgba(236, 72, 153, 0.35);
+  box-shadow: 0 0 14px rgba(236, 72, 153, 0.25);
+}
+
+.historico-card-icon-alim-mamadeira {
+  background: linear-gradient(135deg, rgba(6, 182, 212, 0.28) 0%, rgba(14, 165, 233, 0.38) 100%);
+  border: 1px solid rgba(6, 182, 212, 0.35);
+  box-shadow: 0 0 14px rgba(6, 182, 212, 0.25);
+}
+
+.historico-card-icon-fralda {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(20, 184, 166, 0.38) 100%);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.25);
+}
+
+/* Corpo Central */
+.historico-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.historico-card-top-row {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.historico-card-title {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: #ffffff;
+  letter-spacing: -0.01em;
+}
+
+.historico-card-tag {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 0.12rem 0.48rem;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+}
+
+.historico-card-time-row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  color: #94a3b8;
+  font-weight: 500;
+}
+
+.historico-clock-icon {
+  color: #818cf8;
+  flex-shrink: 0;
+}
+
+.historico-card-obs {
+  font-size: 0.74rem;
+  color: #cbd5e1;
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 2px solid rgba(167, 139, 250, 0.5);
+  padding: 0.25rem 0.5rem;
+  border-radius: 0 6px 6px 0;
+  margin-top: 0.15rem;
+  font-style: italic;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Lado Direito */
+.historico-card-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.38rem;
+  flex-shrink: 0;
+}
+
+.historico-metric-pill {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.32rem 0.75rem;
+  border-radius: 12px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #f8fafc;
+}
+
+.historico-metric-noite {
+  background: rgba(139, 92, 246, 0.2);
+  border-color: rgba(167, 139, 250, 0.4);
+  color: #e2d9fe;
+}
+
+.historico-metric-soneca {
+  background: rgba(245, 158, 11, 0.2);
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fef08a;
+}
+
+.historico-metric-alim {
+  background: rgba(6, 182, 212, 0.2);
+  border-color: rgba(6, 182, 212, 0.45);
+  color: #cffafe;
+}
+
+.historico-metric-fralda {
+  background: rgba(16, 185, 129, 0.2);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #d1fae5;
+}
+
+.historico-metric-ongoing {
+  background: rgba(34, 197, 94, 0.2);
+  border-color: rgba(34, 197, 94, 0.45);
+  color: #86efac;
+}
+
+.historico-ongoing-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 8px #22c55e;
+  animation: rt-pulse 1.8s infinite;
+}
+
+.historico-edit-indicator {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.72rem;
+  color: #64748b;
+  font-weight: 500;
+  transition: color 0.15s;
+}
+
+.historico-card-item:hover .historico-edit-indicator {
+  color: #c4b5fd;
+}
+
+/* Estado Vazio */
+.historico-vazio-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 3rem 1.5rem;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border-radius: 20px;
+  color: #94a3b8;
+}
+
+.historico-vazio-card .vazio-emoji {
+  font-size: 2.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.historico-vazio-card h4 {
+  font-size: 1rem;
+  font-weight: 700;
+  color: #f1f5f9;
+  margin-bottom: 0.25rem;
+}
+
+.historico-vazio-card p {
+  font-size: 0.82rem;
+  max-width: 280px;
+}
