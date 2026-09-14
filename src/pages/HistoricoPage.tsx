@@ -1,7 +1,3 @@
-function toLocalDateKey(d: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
-}
 
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { motion } from 'framer-motion'
@@ -14,6 +10,11 @@ import RegistroModal from '../components/RegistroModal'
 import type { TipoModal } from '../components/RegistroModal'
 import { Pencil, RefreshCw } from 'lucide-react'
 
+
+function toLocalDateKey(d: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
 type AbaNapper =
   | 'resumo'
   | 'sonecas'
