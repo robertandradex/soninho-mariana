@@ -2,6 +2,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Scale, Ruler, Plus, CheckCircle2, ChevronRight, Trash2 } from 'lucide-react'
 import { useBebe } from '../contexts/BebeContext'
+import { useAuth } from '../contexts/AuthContext'
+import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import {
   obterTabelasReferencia,
   interpolarReferencia,
@@ -35,6 +37,16 @@ function formatarIdadeExtenso(meses: number): string {
 
 export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimentoProps) {
   const { bebeAtivo } = useBebe()
+  const { user } = useAuth()
+
+  useRealtimeSync({
+    bebeId: bebeAtivo?.id,
+    tabelas: ['medidas'],
+    userId: user?.id,
+    onChange: () => {
+      carregar()
+    },
+  })
   const [tipoGrafico, setTipoGrafico] = useState<'peso' | 'altura'>('peso')
   const [medidas, setMedidas] = useState<RegistroMedida[]>([])
   const [, setLoading] = useState(true)
