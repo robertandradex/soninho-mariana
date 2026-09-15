@@ -5,23 +5,25 @@ import App from './App.tsx'
 
 // Auto-atualização de PWA quando nova versão é publicada
 if ('serviceWorker' in navigator) {
+  let recarregando = false
+
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    // Recarrega suavemente com o novo bundle
-    window.location.reload()
+    if (recarregando) return
+    // Evita recarregar se o usuário estiver preenchendo algo ou com modal aberto
+    const temModalAberto = document.querySelector(
+      '.modal-overlay, .doc-modal-overlay, .napper-drawer-root, .doc-modal-sheet'
+    )
+    if (!temModalAberto) {
+      recarregando = true
+      window.location.reload()
+    }
   })
 
-  // Checa atualizações no carregamento e ao voltar para o app
-  const checarAtualizacao = () => {
+  // Checa atualizações no carregamento inicial
+  window.addEventListener('load', () => {
     navigator.serviceWorker.getRegistration().then((reg) => {
       reg?.update()
     })
-  }
-
-  window.addEventListener('load', checarAtualizacao)
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      checarAtualizacao()
-    }
   })
 }
 

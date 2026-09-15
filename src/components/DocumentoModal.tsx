@@ -97,14 +97,16 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
     if (file) {
       processarArquivo(file)
     }
-    // Reseta o input para permitir selecionar o mesmo arquivo se quiser trocar
-    e.target.value = ''
   }
 
   const removerArquivo = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setArquivo(null)
     setPreviewUrl(null)
+    const fInp = document.getElementById('doc-input-file') as HTMLInputElement | null
+    if (fInp) fInp.value = ''
+    const cInp = document.getElementById('doc-input-camera') as HTMLInputElement | null
+    if (cInp) cInp.value = ''
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -160,7 +162,14 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
   }
 
   const modalContent = (
-    <div className="doc-modal-overlay" onClick={onFechar}>
+    <div
+      className="doc-modal-overlay"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          onFechar()
+        }
+      }}
+    >
       <motion.div
         className="doc-modal-sheet"
         initial={{ y: '100%', opacity: 0 }}
@@ -168,6 +177,8 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
         exit={{ y: '100%', opacity: 0 }}
         transition={{ type: 'spring', damping: 28, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
+        onMouseDown={(e) => e.stopPropagation()}
+        onTouchStart={(e) => e.stopPropagation()}
       >
         {/* Puxador táctil */}
         <div className="doc-modal-drag-handle" />
@@ -202,6 +213,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
             accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp,.heic"
             className="doc-native-hidden-input"
             onChange={handleInputChange}
+            onClick={(e) => e.stopPropagation()}
           />
           <input
             id="doc-input-camera"
@@ -210,10 +222,11 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
             capture="environment"
             className="doc-native-hidden-input"
             onChange={handleInputChange}
+            onClick={(e) => e.stopPropagation()}
           />
 
           {/* Área de Seleção / Preview de Arquivo */}
-          <div className="doc-upload-box">
+          <div className="doc-upload-box" onClick={(e) => e.stopPropagation()}>
             {!arquivo ? (
               <div className="doc-upload-dropzone">
                 <UploadCloud size={34} className="doc-upload-icon" />
@@ -223,7 +236,11 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                 <span className="doc-upload-hint">PDF, JPG, PNG ou WEBP até 20MB</span>
 
                 <div className="doc-upload-buttons">
-                  <label htmlFor="doc-input-file" className="doc-upload-btn-action">
+                  <label
+                    htmlFor="doc-input-file"
+                    className="doc-upload-btn-action"
+                    onClick={(e) => e.stopPropagation()}
+                  >
                     <FileText size={16} />
                     <span>Selecionar Arquivo</span>
                   </label>
@@ -231,6 +248,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                   <label
                     htmlFor="doc-input-camera"
                     className="doc-upload-btn-action doc-upload-btn-camera"
+                    onClick={(e) => e.stopPropagation()}
                   >
                     <Camera size={16} />
                     <span>Tirar Foto</span>

@@ -5027,7 +5027,6 @@ input {
   clip: rect(0, 0, 0, 0) !important;
   border: 0 !important;
   opacity: 0 !important;
-  pointer-events: none !important;
 }
 
 .doc-modal-error {
