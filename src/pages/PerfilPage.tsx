@@ -1,29 +1,53 @@
-﻿import { useState, useCallback } from 'react'
+import { useState, useCallback } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuth } from '../contexts/AuthContext'
 import { useBebe } from '../contexts/BebeContext'
 import BottomNav from '../components/BottomNav'
 import { supabase } from '../lib/supabase'
 import { useConfiguracoes } from '../hooks/useConfiguracoes'
+import RelatorioPediatricoModal from '../components/RelatorioPediatricoModal'
+import {
+  buscarTodosDadosBebe,
+  calcularIdadeDetalhada,
+  exportarCSV,
+  exportarJSON,
+} from '../lib/exportService'
 import {
   LogOut, Copy, Check, User, Pencil, X, Save,
-  Share2, ChevronRight, Scale, Ruler, Heart, Bell
+  Share2, ChevronRight, Scale, Ruler, Heart, Bell,
+  ArrowLeft, FileText, FileSpreadsheet, Download
 } from 'lucide-react'
 
-function calcularIdade(dataNasc: string) {
-  const diff = Date.now() - new Date(dataNasc).getTime()
-  const semanas = Math.floor(diff / (7 * 24 * 3600 * 1000))
-  const meses   = Math.floor(semanas / 4.33)
-  const dias    = Math.floor(diff / (24 * 3600 * 1000))
-  if (meses > 0) return `${meses} ${meses === 1 ? 'mês' : 'meses'}`
-  if (semanas > 0) return `${semanas} semana${semanas > 1 ? 's' : ''}`
-  return `${dias} dias`
-}
-
 export default function PerfilPage() {
+  const navigate = useNavigate()
   const { perfil, signOut } = useAuth()
   const { bebeAtivo, recarregarBebe } = useBebe()
   const { config, atualizarNotif } = useConfiguracoes()
+
+  // ── Modal de Relatório Pediátrico & Exportação ──────────────
+  const [relatorioModalAberto, setRelatorioModalAberto] = useState(false)
+  const [exportando, setExportando] = useState(false)
+
+  const baixarCsvDireto = async () => {
+    if (!bebeAtivo) return
+    setExportando(true)
+    const dados = await buscarTodosDadosBebe(bebeAtivo.id, undefined, bebeAtivo)
+    if (dados) {
+      exportarCSV(dados, bebeAtivo.nome)
+    }
+    setExportando(false)
+  }
+
+  const baixarJsonDireto = async () => {
+    if (!bebeAtivo) return
+    setExportando(true)
+    const dados = await buscarTodosDadosBebe(bebeAtivo.id, undefined, bebeAtivo)
+    if (dados) {
+      exportarJSON(dados, bebeAtivo.nome)
+    }
+    setExportando(false)
+  }
 
   // ── Editar bebê ────────────────────────────────────────────
   const [editandoBebe, setEditandoBebe] = useState(false)
@@ -95,28 +119,63 @@ export default function PerfilPage() {
     setTimeout(() => setCopiado(false), 2000)
   }
 
+  const idadeDetalhada = bebeAtivo?.data_nascimento
+    ? calcularIdadeDetalhada(bebeAtivo.data_nascimento)
+    : null
+
+  const dataNascTexto = bebeAtivo?.data_nascimento
+    ? new Date(bebeAtivo.data_nascimento + 'T12:00:00').toLocaleDateString('pt-BR', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      })
+    : null
+
   return (
     <div className="app-shell">
       <div className="page-content">
         <motion.div initial={{ opacity:0, y:20 }} animate={{ opacity:1, y:0 }} transition={{ duration:0.4 }}>
 
-          <h1 className="page-titulo">Perfil</h1>
+          {/* ── Topo com botão voltar ─────────────────────────── */}
+          <div className="perfil-topo-nav">
+            <button
+              id="btn-voltar-perfil"
+              className="perfil-btn-voltar"
+              onClick={() => navigate('/')}
+              aria-label="Voltar para a tela inicial"
+            >
+              <ArrowLeft size={18} />
+              <span>Início</span>
+            </button>
+            <h1 className="page-titulo" style={{ margin: 0, fontSize: '1.4rem' }}>Configurações</h1>
+          </div>
 
           {/* ── Card do bebê ────────────────────────────────── */}
           <div className="perfil-secao-wrap">
             <div className="perfil-bebe-header">
               <div className="perfil-bebe-avatar">👶</div>
               <div className="perfil-bebe-info">
-                <p className="perfil-bebe-nome">{bebeAtivo?.nome ?? '—'}</p>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <p className="perfil-bebe-nome">{bebeAtivo?.nome ?? '—'}</p>
+                  <span className="perfil-badge-tag">Perfil Ativo</span>
+                </div>
                 {bebeAtivo && (
-                  <p className="perfil-bebe-idade">
-                    {calcularIdade(bebeAtivo.data_nascimento)}
-                    {bebeAtivo.genero ? ` · ${bebeAtivo.genero}` : ''}
-                  </p>
+                  <>
+                    <p className="perfil-bebe-idade">
+                      {idadeDetalhada?.textoCompleto ?? ''}
+                      {bebeAtivo.genero ? ` · ${bebeAtivo.genero === 'menina' ? '👧 Menina' : '👦 Menino'}` : ''}
+                    </p>
+                    {dataNascTexto && (
+                      <p className="perfil-bebe-nasc-sub">
+                        Nascimento: <strong>{dataNascTexto}</strong>
+                      </p>
+                    )}
+                  </>
                 )}
               </div>
               <button id="btn-editar-bebe" className="perfil-btn-edit"
-                onClick={() => editandoBebe ? setEditandoBebe(false) : abrirEditBebe()}>
+                onClick={() => editandoBebe ? setEditandoBebe(false) : abrirEditBebe()}
+                title="Editar dados cadastrais do bebê">
                 {editandoBebe ? <X size={16}/> : <Pencil size={16}/>}
               </button>
             </div>
@@ -211,6 +270,51 @@ export default function PerfilPage() {
             </AnimatePresence>
           </div>
 
+          {/* ── Seção de Relatórios & Exportação Útil de Dados ───────── */}
+          <div className="perfil-secao-wrap perfil-export-card">
+            <div className="perfil-row" style={{ marginBottom: '0.85rem' }}>
+              <div className="perfil-row-icon perfil-icon-destaque"><FileText size={18} /></div>
+              <div className="perfil-row-info">
+                <p className="perfil-row-titulo">Relatórios & Exportação Útil</p>
+                <p className="perfil-row-sub">Para levar à consulta pediátrica ou guardar cópia</p>
+              </div>
+            </div>
+
+            <div className="perfil-export-botoes">
+              <button
+                id="btn-abrir-relatorio-pediatrico"
+                className="btn-primary perfil-btn-relatorio"
+                onClick={() => setRelatorioModalAberto(true)}
+              >
+                <FileText size={16} />
+                <span>Gerar Relatório de Consulta (PDF / Imprimir)</span>
+              </button>
+
+              <div className="perfil-export-secundarios">
+                <button
+                  id="btn-perfil-exportar-csv"
+                  className="perfil-btn-secundario"
+                  onClick={baixarCsvDireto}
+                  disabled={exportando}
+                  title="Baixar planilha de dados compatível com Excel"
+                >
+                  <FileSpreadsheet size={15} />
+                  <span>{exportando ? 'Gerando...' : 'Planilha (CSV)'}</span>
+                </button>
+                <button
+                  id="btn-perfil-exportar-json"
+                  className="perfil-btn-secundario"
+                  onClick={baixarJsonDireto}
+                  disabled={exportando}
+                  title="Baixar cópia de segurança completa em JSON"
+                >
+                  <Download size={15} />
+                  <span>{exportando ? 'Gerando...' : 'Backup (JSON)'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
           {/* ── Card do responsável ─────────────────────────── */}
           <div className="perfil-secao-wrap">
             <div className="perfil-row">
@@ -244,7 +348,7 @@ export default function PerfilPage() {
             <div className="perfil-row" style={{ marginBottom: codigoConvite ? '0.75rem' : 0 }}>
               <div className="perfil-row-icon"><Share2 size={18}/></div>
               <div className="perfil-row-info">
-                <p className="perfil-row-titulo">Compartilhar com o pai</p>
+                <p className="perfil-row-titulo">Compartilhar com o parceiro(a)</p>
                 <p className="perfil-row-sub">Gere um código de convite para outro celular</p>
               </div>
               {!codigoConvite && (
@@ -373,8 +477,15 @@ export default function PerfilPage() {
           <div style={{ height:'1rem' }}/>
         </motion.div>
       </div>
+
+      {/* Modal de Relatório Pediátrico */}
+      <AnimatePresence>
+        {relatorioModalAberto && (
+          <RelatorioPediatricoModal onFechar={() => setRelatorioModalAberto(false)} />
+        )}
+      </AnimatePresence>
+
       <BottomNav />
     </div>
   )
 }
-

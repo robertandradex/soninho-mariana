@@ -1,4 +1,5 @@
 import { useEffect, useState, useCallback, useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
@@ -13,7 +14,7 @@ import { calcularPrevisaoDinamica } from '../lib/motorSonoDinamico'
 import BottomNav from '../components/BottomNav'
 import { useNotificacoes } from '../hooks/useNotificacoes'
 import { usePushSubscription } from '../hooks/usePushSubscription'
-import { Bell } from 'lucide-react'
+import { Bell, Settings } from 'lucide-react'
 
 function tempoDecorrido(isoInicio: string): string {
   const diff = Math.floor((Date.now() - new Date(isoInicio).getTime()) / 60_000)
@@ -31,6 +32,7 @@ function tempoDecorrido(isoInicio: string): string {
 
 
 export default function HomePage() {
+  const navigate = useNavigate()
   const { bebeAtivo, sonoAtual, ultimoSono, previsaoVersion, carregandoBebe, realtimeConectado } = useBebe()
   const { perfil, user } = useAuth()
   const { permissao, pedirPermissao, agendarSoneca, agendarLembretes } = useNotificacoes()
@@ -145,9 +147,18 @@ export default function HomePage() {
                 AO VIVO
               </span>
             )}
-            <div className="home-avatar">
-              <span>👶</span>
-            </div>
+            <button
+              id="btn-abrir-perfil-config"
+              className="home-avatar-btn"
+              onClick={() => navigate('/perfil')}
+              title="Configurações e Perfil do Bebê"
+              aria-label="Abrir configurações e perfil do bebê"
+            >
+              <span className="home-avatar-emoji">👶</span>
+              <span className="home-avatar-gear" title="Configurações">
+                <Settings size={11} />
+              </span>
+            </button>
           </div>
         </motion.header>
 
