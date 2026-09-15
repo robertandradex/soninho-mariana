@@ -107,6 +107,17 @@ export async function salvarMedida(
       observacao: nova.observacao,
       registrado_por: userId || null,
     })
+
+    // Sincroniza também na tabela bebes para manter perfil sempre com a medida mais recente
+    if (nova.peso_kg || nova.altura_cm) {
+      await supabase
+        .from('bebes')
+        .update({
+          ...(nova.peso_kg ? { peso_kg: nova.peso_kg } : {}),
+          ...(nova.altura_cm ? { altura_cm: nova.altura_cm } : {}),
+        })
+        .eq('id', nova.bebe_id)
+    }
   } catch (err) {
     console.warn('Tabela medidas não disponível no Supabase ainda. Dados salvos localmente.', err)
   }

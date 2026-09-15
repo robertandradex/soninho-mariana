@@ -1,4 +1,4 @@
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useAuth } from '../contexts/AuthContext'
@@ -13,6 +13,8 @@ import {
   exportarCSV,
   exportarJSON,
 } from '../lib/exportService'
+import { buscarMedidas } from '../lib/medidasService'
+import type { RegistroMedida } from '../lib/medidasService'
 import {
   LogOut, Copy, Check, User, Pencil, X, Save,
   Share2, ChevronRight, Scale, Ruler, Heart, Bell,
@@ -24,6 +26,46 @@ export default function PerfilPage() {
   const { perfil, signOut } = useAuth()
   const { bebeAtivo, recarregarBebe } = useBebe()
   const { config, atualizarNotif } = useConfiguracoes()
+
+  // ── Histórico de Medidas do Bebê ────────────────────────────
+  const [medidas, setMedidas] = useState<RegistroMedida[]>([])
+
+  const carregarMedidas = useCallback(async () => {
+    if (!bebeAtivo) return
+    const lista = await buscarMedidas(bebeAtivo.id, bebeAtivo)
+    setMedidas(lista)
+  }, [bebeAtivo])
+
+  useEffect(() => {
+    carregarMedidas()
+  }, [carregarMedidas])
+
+  // Calcula dinamicamente o peso e altura mais recentes registrados no app
+  const ultimasMedidas = useMemo(() => {
+    const comPeso = medidas.filter((m) => m.peso_kg != null)
+    const comAlt = medidas.filter((m) => m.altura_cm != null)
+    const comPerim = medidas.filter((m) => m.perimetro_cefalico_cm != null)
+
+    const ultPeso = comPeso.length > 0 ? comPeso[comPeso.length - 1] : null
+    const ultAlt = comAlt.length > 0 ? comAlt[comAlt.length - 1] : null
+    const ultPerim = comPerim.length > 0 ? comPerim[comPerim.length - 1] : null
+
+    // Pega o valor mais recente das medições; se não houver, usa o do cadastro do bebê
+    const peso = ultPeso?.peso_kg ?? bebeAtivo?.peso_kg ?? null
+    const altura = ultAlt?.altura_cm ?? bebeAtivo?.altura_cm ?? null
+    const perimetro = ultPerim?.perimetro_cefalico_cm ?? null
+
+    const dataRecente = ultPeso?.data || ultAlt?.data || null
+    const ehRecente = Boolean(ultPeso?.data && ultPeso.id !== 'medida-nascimento')
+
+    return {
+      peso,
+      altura,
+      perimetro,
+      data: dataRecente,
+      ehRecente,
+    }
+  }, [medidas, bebeAtivo])
 
   // ── Modal de Relatório Pediátrico & Exportação ──────────────
   const [relatorioModalAberto, setRelatorioModalAberto] = useState(false)
@@ -53,8 +95,8 @@ export default function PerfilPage() {
   const [editandoBebe, setEditandoBebe] = useState(false)
   const [bebeNome,       setBebeNome]       = useState(bebeAtivo?.nome ?? '')
   const [bebeDataNasc,   setBebeDataNasc]   = useState(bebeAtivo?.data_nascimento ?? '')
-  const [bebePeso,       setBebePeso]       = useState(bebeAtivo?.peso_kg?.toString() ?? '')
-  const [bebeAltura,     setBebeAltura]     = useState(bebeAtivo?.altura_cm?.toString() ?? '')
+  const [bebePeso,       setBebePeso]       = useState(ultimasMedidas.peso?.toString() ?? bebeAtivo?.peso_kg?.toString() ?? '')
+  const [bebeAltura,     setBebeAltura]     = useState(ultimasMedidas.altura?.toString() ?? bebeAtivo?.altura_cm?.toString() ?? '')
   const [bebeGenero,     setBebeGenero]     = useState<string>(bebeAtivo?.genero ?? '')
   const [bebeAleitamento,setBebeAleitamento]= useState<string>(bebeAtivo?.aleitamento ?? '')
   const [salvandoBebe, setSalvandoBebe] = useState(false)
@@ -62,8 +104,8 @@ export default function PerfilPage() {
   const abrirEditBebe = () => {
     setBebeNome(bebeAtivo?.nome ?? '')
     setBebeDataNasc(bebeAtivo?.data_nascimento ?? '')
-    setBebePeso(bebeAtivo?.peso_kg?.toString() ?? '')
-    setBebeAltura(bebeAtivo?.altura_cm?.toString() ?? '')
+    setBebePeso(ultimasMedidas.peso ? ultimasMedidas.peso.toString() : (bebeAtivo?.peso_kg?.toString() ?? ''))
+    setBebeAltura(ultimasMedidas.altura ? ultimasMedidas.altura.toString() : (bebeAtivo?.altura_cm?.toString() ?? ''))
     setBebeGenero(bebeAtivo?.genero ?? '')
     setBebeAleitamento(bebeAtivo?.aleitamento ?? '')
     setEditandoBebe(true)
@@ -72,15 +114,20 @@ export default function PerfilPage() {
   const salvarBebe = async () => {
     if (!bebeAtivo || !bebeNome.trim()) return
     setSalvandoBebe(true)
+    const pesoNum = bebePeso ? parseFloat(bebePeso) : null
+    const altNum = bebeAltura ? parseFloat(bebeAltura) : null
+
     await supabase.from('bebes').update({
       nome: bebeNome.trim(),
       data_nascimento: bebeDataNasc,
-      peso_kg: bebePeso ? parseFloat(bebePeso) : null,
-      altura_cm: bebeAltura ? parseFloat(bebeAltura) : null,
+      peso_kg: pesoNum,
+      altura_cm: altNum,
       genero: bebeGenero || null,
       aleitamento: bebeAleitamento || null,
     }).eq('id', bebeAtivo.id)
+
     await recarregarBebe()
+    await carregarMedidas()
     setSalvandoBebe(false)
     setEditandoBebe(false)
   }
@@ -180,30 +227,40 @@ export default function PerfilPage() {
               </button>
             </div>
 
-            {/* Stats do bebê */}
+            {/* Stats do bebê com as últimas medidas registradas */}
             {bebeAtivo && !editandoBebe && (
               <div className="perfil-stats">
-                {bebeAtivo.peso_kg && (
+                {ultimasMedidas.peso && (
                   <div className="perfil-stat">
                     <Scale size={14} className="perfil-stat-icon"/>
-                    <p className="perfil-stat-val">{bebeAtivo.peso_kg} kg</p>
-                    <p className="perfil-stat-label">Peso</p>
+                    <p className="perfil-stat-val">{ultimasMedidas.peso} kg</p>
+                    <p className="perfil-stat-label">
+                      {ultimasMedidas.ehRecente ? 'Peso Atual' : 'Peso'}
+                    </p>
                   </div>
                 )}
-                {bebeAtivo.altura_cm && (
+                {ultimasMedidas.altura && (
                   <div className="perfil-stat">
                     <Ruler size={14} className="perfil-stat-icon"/>
-                    <p className="perfil-stat-val">{bebeAtivo.altura_cm} cm</p>
-                    <p className="perfil-stat-label">Altura</p>
+                    <p className="perfil-stat-val">{ultimasMedidas.altura} cm</p>
+                    <p className="perfil-stat-label">
+                      {ultimasMedidas.ehRecente ? 'Altura Atual' : 'Altura'}
+                    </p>
                   </div>
                 )}
-                {bebeAtivo.aleitamento && (
+                {ultimasMedidas.perimetro ? (
+                  <div className="perfil-stat">
+                    <span style={{ fontSize: '0.82rem' }}>👶</span>
+                    <p className="perfil-stat-val">{ultimasMedidas.perimetro} cm</p>
+                    <p className="perfil-stat-label">P. Cefálico</p>
+                  </div>
+                ) : bebeAtivo.aleitamento ? (
                   <div className="perfil-stat">
                     <Heart size={14} className="perfil-stat-icon"/>
                     <p className="perfil-stat-val" style={{ fontSize:'0.72rem' }}>{bebeAtivo.aleitamento}</p>
                     <p className="perfil-stat-label">Aliment.</p>
                   </div>
-                )}
+                ) : null}
               </div>
             )}
 
@@ -469,12 +526,18 @@ export default function PerfilPage() {
           </div>
 
           {/* ── Sair ────────────────────────────────────────── */}
-          <button id="btn-sair" className="perfil-btn-sair" onClick={signOut}>
+          <button
+            id="btn-sair"
+            className="perfil-btn-sair"
+            onClick={signOut}
+            style={{ marginTop: '1.25rem' }}
+          >
             <LogOut size={16}/>
             Sair da conta
           </button>
 
-          <div style={{ height:'1rem' }}/>
+          {/* Espaçador generoso para nunca ser ocultado pela barra de navegação no celular */}
+          <div style={{ height: '6rem' }} />
         </motion.div>
       </div>
 
