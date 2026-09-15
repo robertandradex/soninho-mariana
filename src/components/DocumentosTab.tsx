@@ -9,8 +9,10 @@ import {
   Trash2,
   Calendar,
   Stethoscope,
+  User,
 } from 'lucide-react'
 import { useBebe } from '../contexts/BebeContext'
+import { useCuidadores } from '../hooks/useCuidadores'
 import type { DocumentoBebe, CategoriaDocumento } from '../types'
 import {
   buscarDocumentos,
@@ -23,6 +25,7 @@ import DocumentoViewerModal from './DocumentoViewerModal'
 
 export default function DocumentosTab() {
   const { bebeAtivo } = useBebe()
+  const { obterInfoAutor } = useCuidadores()
 
   const [documentos, setDocumentos] = useState<DocumentoBebe[]>([])
   const [carregando, setCarregando] = useState(true)
@@ -263,14 +266,29 @@ export default function DocumentosTab() {
                       {cat.emoji} {cat.label}
                     </span>
 
-                    <span className="doc-card-date">
-                      <Calendar size={12} style={{ marginRight: 3 }} />
-                      {new Date(doc.data_documento + 'T12:00:00').toLocaleDateString('pt-BR', {
-                        day: '2-digit',
-                        month: 'short',
-                        year: 'numeric',
-                      })}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                      <span className="doc-card-date">
+                        <Calendar size={12} style={{ marginRight: 3 }} />
+                        {new Date(doc.data_documento + 'T12:00:00').toLocaleDateString('pt-BR', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })}
+                      </span>
+
+                      {doc.registrado_por && (() => {
+                        const info = obterInfoAutor(doc.registrado_por)
+                        return (
+                          <span
+                            className={`doc-card-autor-badge ${info.ehVoce ? 'autor-badge-voce' : 'autor-badge-outro'}`}
+                            title={`Anexado por ${info.textoBadge}`}
+                          >
+                            <User size={10} style={{ marginRight: 2 }} />
+                            <span>{info.textoBadge}</span>
+                          </span>
+                        )
+                      })()}
+                    </div>
                   </div>
 
                   <h4

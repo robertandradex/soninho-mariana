@@ -8,7 +8,8 @@ import BottomNav from '../components/BottomNav'
 import DocumentosTab from '../components/DocumentosTab'
 import { useNotificacoes } from '../hooks/useNotificacoes'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
-import { Plus, Trash2, Check, Calendar, Bell, X, ChevronDown } from 'lucide-react'
+import { useCuidadores } from '../hooks/useCuidadores'
+import { Plus, Trash2, Check, Calendar, Bell, X, ChevronDown, User } from 'lucide-react'
 
 type Aba = 'agenda' | 'vacinas' | 'lembretes' | 'documentos'
 
@@ -16,6 +17,7 @@ type Aba = 'agenda' | 'vacinas' | 'lembretes' | 'documentos'
 interface EventoAgenda {
   id: string; tipo: string; titulo: string; data_hora: string
   local: string | null; observacao: string | null; concluido: boolean
+  registrado_por?: string | null
 }
 interface VacinaRef {
   id: number; nome: string; sigla: string | null
@@ -106,6 +108,7 @@ export default function ExtrasPage() {
 function AgendaTab() {
   const { bebeAtivo } = useBebe()
   const { user } = useAuth()
+  const { obterInfoAutor } = useCuidadores(bebeAtivo?.id)
   const { agendarCompromissos } = useNotificacoes()
   const [eventos, setEventos] = useState<EventoAgenda[]>([])
   const [loading, setLoading] = useState(true)
@@ -212,39 +215,68 @@ function AgendaTab() {
           {futuros.length > 0 && (
             <div>
               <p className="extras-secao-titulo">📅 Próximos</p>
-              {futuros.map((ev,i) => (
-                <motion.div key={ev.id} className="extras-item"
-                  initial={{opacity:0,x:-14}} animate={{opacity:1,x:0}} transition={{delay:i*0.04}}>
-                  <span className="extras-emoji">{TIPO_EMOJI[ev.tipo]}</span>
-                  <div className="extras-item-info">
-                    <p className="extras-item-titulo">{ev.titulo}</p>
-                    <p className="extras-item-sub">{formatDH(ev.data_hora)}{ev.local ? ` · ${ev.local}` : ''}</p>
-                  </div>
-                  <div className="extras-item-acoes">
-                    <button className="historico-btn-editar" title="Marcar como feito"
-                      onClick={() => toggleConcluido(ev)}><Check size={13}/></button>
-                    <button className="historico-btn-editar extras-btn-del"
-                      onClick={() => deletar(ev.id)}><Trash2 size={13}/></button>
-                  </div>
-                </motion.div>
-              ))}
+              {futuros.map((ev,i) => {
+                const infoAutor = ev.registrado_por ? obterInfoAutor(ev.registrado_por) : null
+                return (
+                  <motion.div key={ev.id} className="extras-item"
+                    initial={{opacity:0,x:-14}} animate={{opacity:1,x:0}} transition={{delay:i*0.04}}>
+                    <span className="extras-emoji">{TIPO_EMOJI[ev.tipo]}</span>
+                    <div className="extras-item-info">
+                      <p className="extras-item-titulo">{ev.titulo}</p>
+                      <p className="extras-item-sub">
+                        {formatDH(ev.data_hora)}
+                        {ev.local ? ` · ${ev.local}` : ''}
+                        {infoAutor && (
+                          <span
+                            className={`historico-card-autor-badge ${infoAutor.ehVoce ? 'autor-badge-voce' : 'autor-badge-outro'}`}
+                            title={`Criado por ${infoAutor.textoBadge}`}
+                          >
+                            <User size={10} />
+                            <span>{infoAutor.textoBadge}</span>
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <div className="extras-item-acoes">
+                      <button className="historico-btn-editar" title="Marcar como feito"
+                        onClick={() => toggleConcluido(ev)}><Check size={13}/></button>
+                      <button className="historico-btn-editar extras-btn-del"
+                        onClick={() => deletar(ev.id)}><Trash2 size={13}/></button>
+                    </div>
+                  </motion.div>
+                )
+              })}
             </div>
           )}
           {passados.length > 0 && (
             <div style={{marginTop:'0.75rem'}}>
               <p className="extras-secao-titulo" style={{opacity:0.5}}>✅ Concluídos / passados</p>
-              {passados.map((ev,i) => (
-                <motion.div key={ev.id} className="extras-item extras-item-done"
-                  initial={{opacity:0,x:-14}} animate={{opacity:1,x:0}} transition={{delay:i*0.04}}>
-                  <span className="extras-emoji" style={{opacity:0.5}}>{TIPO_EMOJI[ev.tipo]}</span>
-                  <div className="extras-item-info">
-                    <p className="extras-item-titulo extras-item-done-txt">{ev.titulo}</p>
-                    <p className="extras-item-sub">{formatDH(ev.data_hora)}</p>
-                  </div>
-                  <button className="historico-btn-editar extras-btn-del"
-                    onClick={() => deletar(ev.id)}><Trash2 size={13}/></button>
-                </motion.div>
-              ))}
+              {passados.map((ev,i) => {
+                const infoAutor = ev.registrado_por ? obterInfoAutor(ev.registrado_por) : null
+                return (
+                  <motion.div key={ev.id} className="extras-item extras-item-done"
+                    initial={{opacity:0,x:-14}} animate={{opacity:1,x:0}} transition={{delay:i*0.04}}>
+                    <span className="extras-emoji" style={{opacity:0.5}}>{TIPO_EMOJI[ev.tipo]}</span>
+                    <div className="extras-item-info">
+                      <p className="extras-item-titulo extras-item-done-txt">{ev.titulo}</p>
+                      <p className="extras-item-sub">
+                        {formatDH(ev.data_hora)}
+                        {infoAutor && (
+                          <span
+                            className={`historico-card-autor-badge ${infoAutor.ehVoce ? 'autor-badge-voce' : 'autor-badge-outro'}`}
+                            title={`Criado por ${infoAutor.textoBadge}`}
+                          >
+                            <User size={10} />
+                            <span>{infoAutor.textoBadge}</span>
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                    <button className="historico-btn-editar extras-btn-del"
+                      onClick={() => deletar(ev.id)}><Trash2 size={13}/></button>
+                  </motion.div>
+                )
+              })}
             </div>
           )}
         </>

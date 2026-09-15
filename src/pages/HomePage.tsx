@@ -14,6 +14,7 @@ import { calcularPrevisaoDinamica } from '../lib/motorSonoDinamico'
 import BottomNav from '../components/BottomNav'
 import { useNotificacoes } from '../hooks/useNotificacoes'
 import { usePushSubscription } from '../hooks/usePushSubscription'
+import { useCuidadores } from '../hooks/useCuidadores'
 import { Bell, Settings } from 'lucide-react'
 
 function tempoDecorrido(isoInicio: string): string {
@@ -44,6 +45,12 @@ export default function HomePage() {
   const [, setLoadingPrevisao] = useState(true)
   const [ultimaFralda, setUltimaFralda] = useState<RegistroFralda | null>(null)
   const [ultimaAlim, setUltimaAlim] = useState<RegistroAmamentacao | null>(null)
+
+  const { obterInfoAutor } = useCuidadores(bebeAtivo?.id)
+
+  const autorSono = ultimoSono?.registrado_por ? obterInfoAutor(ultimoSono.registrado_por) : null
+  const autorFralda = ultimaFralda?.registrado_por ? obterInfoAutor(ultimaFralda.registrado_por) : null
+  const autorAlim = ultimaAlim?.registrado_por ? obterInfoAutor(ultimaAlim.registrado_por) : null
 
   const [tick, setTick] = useState(0)
 
@@ -225,6 +232,9 @@ export default function HomePage() {
               <span className="napper-chip-val">
                 {ultimoSono?.fim ? tempoDecorrido(ultimoSono.fim) : '< 1 min'}
               </span>
+              {autorSono && (
+                <span className="napper-chip-sub-autor">por {autorSono.textoBadge}</span>
+              )}
             </div>
           </div>
 
@@ -245,6 +255,9 @@ export default function HomePage() {
               <span className="napper-chip-val">
                 {ultimaFralda ? tempoDecorrido(ultimaFralda.horario) : 'Hoje'}
               </span>
+              {autorFralda && (
+                <span className="napper-chip-sub-autor">por {autorFralda.textoBadge}</span>
+              )}
             </div>
           </div>
 
@@ -256,6 +269,9 @@ export default function HomePage() {
               <span className="napper-chip-val">
                 {ultimaAlim ? tempoDecorrido(ultimaAlim.horario) : 'Hoje'}
               </span>
+              {autorAlim && (
+                <span className="napper-chip-sub-autor">por {autorAlim.textoBadge}</span>
+              )}
             </div>
           </div>
         </motion.div>

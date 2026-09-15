@@ -9,7 +9,8 @@ import BottomNav from '../components/BottomNav'
 import CurvaCrescimento from '../components/CurvaCrescimento'
 import RegistroModal from '../components/RegistroModal'
 import type { TipoModal } from '../components/RegistroModal'
-import { Pencil, RefreshCw, Clock } from 'lucide-react'
+import { Pencil, RefreshCw, Clock, User } from 'lucide-react'
+import { useCuidadores } from '../hooks/useCuidadores'
 
 
 function toLocalDateKey(d: Date): string {
@@ -52,7 +53,7 @@ function formatHora(iso: string) {
 
 export default function HistoricoPage() {
   const { bebeAtivo } = useBebe()
-  // auth not needed directly here
+  const { obterInfoAutor } = useCuidadores()
 
   const [abaAtiva, setAbaAtiva] = useState<AbaNapper>('resumo')
   const [diasFiltro, setDiasFiltro] = useState<number>(7)
@@ -324,6 +325,8 @@ export default function HistoricoPage() {
     cardClass: string
     metricClass: string
     registroOriginal: any
+    autor?: string
+    ehVoce?: boolean
   }
 
   const timelineEventos = useMemo<EventoHistorico[]>(() => {
@@ -347,6 +350,8 @@ export default function HistoricoPage() {
           if (humorMap[s.humor]) tags.push(humorMap[s.humor])
         }
 
+        const infoAutor = obterInfoAutor(s.registrado_por)
+
         lista.push({
           id: s.id,
           categoria: 'sono',
@@ -365,6 +370,8 @@ export default function HistoricoPage() {
           cardClass: ehNoite ? 'historico-card-sono-noite' : 'historico-card-sono-soneca',
           metricClass: emAndamento ? 'historico-metric-ongoing' : ehNoite ? 'historico-metric-noite' : 'historico-metric-soneca',
           registroOriginal: s,
+          autor: infoAutor.textoBadge,
+          ehVoce: infoAutor.ehVoce,
         })
       })
     }
@@ -385,6 +392,8 @@ export default function HistoricoPage() {
           duracaoStr = a.volume_ml ? `${a.volume_ml} ml` : 'Mamadeira'
         }
 
+        const infoAutor = obterInfoAutor(a.registrado_por)
+
         lista.push({
           id: a.id,
           categoria: 'amamentacao',
@@ -402,6 +411,8 @@ export default function HistoricoPage() {
           cardClass: 'historico-card-alim',
           metricClass: 'historico-metric-alim',
           registroOriginal: a,
+          autor: infoAutor.textoBadge,
+          ehVoce: infoAutor.ehVoce,
         })
       })
     }
@@ -410,6 +421,8 @@ export default function HistoricoPage() {
       registrosFralda.forEach((f) => {
         const tipoLabel = f.tipo === 'xixi' ? 'Xixi' : f.tipo === 'coco' ? 'Cocô' : 'Mista (Xixi + Cocô)'
         const duracaoStr = f.tipo === 'xixi' ? '💧 Molhada' : f.tipo === 'coco' ? '💩 Suja' : '💧💩 Mista'
+
+        const infoAutor = obterInfoAutor(f.registrado_por)
 
         lista.push({
           id: f.id,
@@ -426,13 +439,15 @@ export default function HistoricoPage() {
           cardClass: 'historico-card-fralda',
           metricClass: 'historico-metric-fralda',
           registroOriginal: f,
+          autor: infoAutor.textoBadge,
+          ehVoce: infoAutor.ehVoce,
         })
       })
     }
 
     lista.sort((a, b) => new Date(b.horario).getTime() - new Date(a.horario).getTime())
     return lista
-  }, [registrosSono, registrosAlim, registrosFralda, filtroCategoria])
+  }, [registrosSono, registrosAlim, registrosFralda, filtroCategoria, obterInfoAutor])
 
   const gruposPorDia = useMemo(() => {
     const grupos: Record<string, { diaFormatado: string; eventos: EventoHistorico[] }> = {}
@@ -870,6 +885,15 @@ export default function HistoricoPage() {
                                 <div className="historico-card-time-row">
                                   <Clock size={13} className="historico-clock-icon" />
                                   <span>{ev.horarioFormatado}</span>
+                                  {ev.autor && (
+                                    <span
+                                      className={`historico-card-autor-badge ${ev.ehVoce ? 'autor-badge-voce' : 'autor-badge-outro'}`}
+                                      title={`Registrado por ${ev.autor}`}
+                                    >
+                                      <User size={10} />
+                                      <span>{ev.autor}</span>
+                                    </span>
+                                  )}
                                 </div>
 
                                 {ev.observacao && (

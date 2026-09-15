@@ -6519,4 +6519,58 @@ input {
   }
 }
 
+/* ========================================================
+   BADGES DE AUTORIA DE REGISTROS (CUIDADORES / QUEM REGISTROU)
+   ======================================================== */
+.historico-card-autor-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  margin-left: 6px;
+  letter-spacing: 0.01em;
+  transition: all 0.2s ease;
+  vertical-align: middle;
+}
+
+.doc-card-autor-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.65rem;
+  font-weight: 600;
+  line-height: 1;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  letter-spacing: 0.01em;
+}
+
+.autor-badge-voce {
+  background: rgba(139, 92, 246, 0.16);
+  color: #c4b5fd;
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  box-shadow: 0 0 8px rgba(139, 92, 246, 0.1);
+}
+
+.autor-badge-outro {
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  box-shadow: 0 0 8px rgba(16, 185, 129, 0.1);
+}
+
+.napper-chip-sub-autor {
+  font-size: 0.58rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 75px;
+}
+
 
