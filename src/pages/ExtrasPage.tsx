@@ -1,14 +1,16 @@
 import { useEffect, useState, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useLocation } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 import BottomNav from '../components/BottomNav'
+import DocumentosTab from '../components/DocumentosTab'
 import { useNotificacoes } from '../hooks/useNotificacoes'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import { Plus, Trash2, Check, Calendar, Bell, X, ChevronDown } from 'lucide-react'
 
-type Aba = 'agenda' | 'vacinas' | 'lembretes'
+type Aba = 'agenda' | 'vacinas' | 'lembretes' | 'documentos'
 
 // ── Tipos ─────────────────────────────────────────────────────────────────
 interface EventoAgenda {
@@ -47,7 +49,21 @@ function idadeSemanas(dataNasc: string) {
 
 // ══════════════════════════════════════════════════════════════════════════
 export default function ExtrasPage() {
-  const [aba, setAba] = useState<Aba>('agenda')
+  const location = useLocation()
+  const [aba, setAba] = useState<Aba>(() => {
+    const estadoAba = (location.state as { aba?: Aba } | null)?.aba
+    return estadoAba && ['agenda', 'vacinas', 'lembretes', 'documentos'].includes(estadoAba)
+      ? estadoAba
+      : 'agenda'
+  })
+
+  useEffect(() => {
+    const estadoAba = (location.state as { aba?: Aba } | null)?.aba
+    if (estadoAba && ['agenda', 'vacinas', 'lembretes', 'documentos'].includes(estadoAba)) {
+      setAba(estadoAba)
+    }
+  }, [location.state])
+
   return (
     <div className="app-shell">
       <div className="extras-page">
@@ -55,9 +71,10 @@ export default function ExtrasPage() {
           <h1 className="page-titulo">Família</h1>
           <div className="historico-abas historico-abas-scroll" style={{ marginBottom:'1.1rem' }}>
             {([
-              { id:'agenda',    label:'📅 Agenda'    },
-              { id:'vacinas',   label:'💉 Vacinas'   },
-              { id:'lembretes', label:'🔔 Lembretes' },
+              { id:'agenda',     label:'📅 Agenda'     },
+              { id:'vacinas',    label:'💉 Vacinas'    },
+              { id:'lembretes',  label:'🔔 Lembretes'  },
+              { id:'documentos', label:'📑 Documentos' },
             ] as { id: Aba; label: string }[]).map(a => (
               <button key={a.id} id={`btn-extras-${a.id}`}
                 className={`historico-aba-btn ${aba===a.id ? 'historico-aba-ativa' : ''}`}
@@ -70,9 +87,10 @@ export default function ExtrasPage() {
             <motion.div key={aba}
               initial={{ opacity:0, x:20 }} animate={{ opacity:1, x:0 }}
               exit={{ opacity:0, x:-20 }} transition={{ duration:0.18 }}>
-              {aba==='agenda'    && <AgendaTab />}
-              {aba==='vacinas'   && <VacinasTab />}
-              {aba==='lembretes' && <LembretesTab />}
+              {aba==='agenda'     && <AgendaTab />}
+              {aba==='vacinas'    && <VacinasTab />}
+              {aba==='lembretes'  && <LembretesTab />}
+              {aba==='documentos' && <DocumentosTab />}
             </motion.div>
           </AnimatePresence>
         </motion.div>

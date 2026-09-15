@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useNavigate } from 'react-router-dom'
 import { Home, BarChart2, Lightbulb, CalendarDays, Plus } from 'lucide-react'
 import { motion } from 'framer-motion'
 import AcoesDrawer from './AcoesDrawer'
@@ -7,16 +7,19 @@ import type { AcaoNapper } from './AcoesDrawer'
 import RegistroModal from './RegistroModal'
 import MedidaModal from './MedidaModal'
 import LembreteModal from './LembreteModal'
+import DocumentoModal from './DocumentoModal'
 import { AnimatePresence } from 'framer-motion'
 import type { TipoModal } from './RegistroModal'
 import { useBebe } from '../contexts/BebeContext'
 
 export default function BottomNav() {
+  const navigate = useNavigate()
   const { sonoAtual, ultimoSono, recarregarBebe } = useBebe()
   const [drawerAberto, setDrawerAberto] = useState(false)
   const [modalConfig, setModalConfig] = useState<TipoModal | null>(null)
   const [medidaModalAberto, setMedidaModalAberto] = useState(false)
   const [lembreteModalAberto, setLembreteModalAberto] = useState(false)
+  const [documentoModalAberto, setDocumentoModalAberto] = useState(false)
 
   // Ouve eventos de abertura de ação vindos de qualquer parte do app
   useEffect(() => {
@@ -91,6 +94,11 @@ export default function BottomNav() {
       case 'lembrete':
         setLembreteModalAberto(true)
         break
+
+      case 'documento':
+        setDocumentoModalAberto(true)
+        break
+
       case 'solidos':
       case 'temperatura':
       case 'medicamento':
@@ -226,6 +234,19 @@ export default function BottomNav() {
             onFechar={() => setLembreteModalAberto(false)}
             onSalvo={() => {
               setLembreteModalAberto(false)
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Modal de Documentos/Exames */}
+      <AnimatePresence>
+        {documentoModalAberto && (
+          <DocumentoModal
+            onFechar={() => setDocumentoModalAberto(false)}
+            onSalvo={() => {
+              setDocumentoModalAberto(false)
+              navigate('/familia', { state: { aba: 'documentos' } })
             }}
           />
         )}

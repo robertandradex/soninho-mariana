@@ -31,3 +31,4 @@ dist-ssr
 
 # Arquivos locais e prints
 arquivos/
+supabase/.temp/

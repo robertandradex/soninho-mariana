@@ -86,9 +86,27 @@ export interface RegistroOrdenha {
   registrado_por: string
   criado_em: string
 }
+export type CategoriaDocumento = 'exame' | 'receita' | 'atestado' | 'relatorio' | 'outro'
+
+export interface DocumentoBebe {
+  id: string
+  bebe_id: string
+  titulo: string
+  categoria: CategoriaDocumento
+  data_documento: string // YYYY-MM-DD
+  medico_clinica?: string | null
+  observacoes?: string | null
+  arquivo_url: string
+  arquivo_path: string
+  arquivo_nome: string
+  arquivo_tipo?: string | null
+  arquivo_tamanho?: number | null
+  registrado_por?: string | null
+  criado_em: string
+  atualizado_em?: string
+}
 
 
-// Timeline de previsão retornada pela Edge Function motor-sono
 export type EventoTimeline =
   | { evento: 'acordou'; hora: string }
   | {

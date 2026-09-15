@@ -16,6 +16,7 @@ export type AcaoNapper =
   | 'medicamento'
   | 'crescimento'
   | 'lembrete'
+  | 'documento'
 
 interface AcoesDrawerProps {
   aberto: boolean
@@ -159,6 +160,15 @@ export default function AcoesDrawer({
       bg: 'rgba(168, 85, 247, 0.12)',
       corBorda: 'rgba(168, 85, 247, 0.35)',
       corTexto: '#c084fc',
+    },
+    {
+      id: 'documento',
+      titulo: 'Exame / Doc',
+      subtitulo: 'Upload de arquivo',
+      icone: '📑',
+      bg: 'rgba(59, 130, 246, 0.12)',
+      corBorda: 'rgba(59, 130, 246, 0.35)',
+      corTexto: '#60a5fa',
     },
   ]
 
