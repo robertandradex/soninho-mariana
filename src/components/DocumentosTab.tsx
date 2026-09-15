@@ -29,7 +29,20 @@ export default function DocumentosTab() {
   const [busca, setBusca] = useState('')
   const [filtroCategoria, setFiltroCategoria] = useState<string>('todos')
 
-  const [modalUploadAberto, setModalUploadAberto] = useState(false)
+  const [modalUploadAberto, setModalUploadAberto] = useState(() => {
+    return sessionStorage.getItem('mariana_doc_modal_aberto') === 'true'
+  })
+
+  const abrirModalUpload = () => {
+    sessionStorage.setItem('mariana_doc_modal_aberto', 'true')
+    setModalUploadAberto(true)
+  }
+
+  const fecharModalUpload = () => {
+    sessionStorage.removeItem('mariana_doc_modal_aberto')
+    setModalUploadAberto(false)
+  }
+
   const [documentoVisualizando, setDocumentoVisualizando] = useState<DocumentoBebe | null>(null)
   const [idDeletando, setIdDeletando] = useState<string | null>(null)
 
@@ -120,7 +133,7 @@ export default function DocumentosTab() {
 
         <button
           className="btn-primario doc-btn-novo"
-          onClick={() => setModalUploadAberto(true)}
+          onClick={abrirModalUpload}
           id="btn-novo-documento"
         >
           <Plus size={18} />
@@ -187,7 +200,7 @@ export default function DocumentosTab() {
           <button
             className="btn-primario"
             style={{ marginTop: '1rem' }}
-            onClick={() => setModalUploadAberto(true)}
+            onClick={abrirModalUpload}
           >
             <Plus size={18} />
             Cadastrar Primeiro Documento
@@ -332,8 +345,9 @@ export default function DocumentosTab() {
       <AnimatePresence>
         {modalUploadAberto && (
           <DocumentoModal
-            onFechar={() => setModalUploadAberto(false)}
+            onFechar={fecharModalUpload}
             onSalvo={(novo) => {
+              fecharModalUpload()
               setDocumentos((prev) => [novo, ...prev])
             }}
           />

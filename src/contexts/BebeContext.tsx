@@ -94,9 +94,13 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       setCarregandoBebe(false)
       return
     }
-    setCarregandoBebe(true)
+    // Só ativa carregandoBebe se ainda não tiver nenhum bebê na memória (evita flash)
+    setBebes((prev) => {
+      if (prev.length === 0) setCarregandoBebe(true)
+      return prev
+    })
     carregarBebes().finally(() => setCarregandoBebe(false))
-  }, [user, carregarBebes])
+  }, [user?.id, carregarBebes])
 
   // Quando o bebê ativo muda, carrega o sono atual dele
   useEffect(() => {
@@ -154,10 +158,9 @@ export function BebeProvider({ children }: { children: ReactNode }) {
     if (!bebeAtivo) return
 
     const sincronizar = () => {
-      if (document.visibilityState === 'visible') {
+      if (document.visibilityState === 'visible' && bebeAtivo?.id) {
         carregarSonoAtual(bebeAtivo.id)
         setPrevisaoVersion((v) => v + 1)
-        recarregarBebe()
       }
     }
 

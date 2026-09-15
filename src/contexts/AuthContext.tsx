@@ -30,7 +30,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Escuta mudanças de auth em tempo real
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session)
-      setUser(session?.user ?? null)
+      setUser((prev) => {
+        if (prev && session?.user && prev.id === session.user.id) {
+          return prev
+        }
+        return session?.user ?? null
+      })
       if (!session) {
         setPerfil(null)
         setLoading(false)

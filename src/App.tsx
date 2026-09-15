@@ -14,16 +14,19 @@ import PerfilPage from './pages/PerfilPage'
 function AppRouter() {
   const { session, loading } = useAuth()
   const { bebes, carregandoBebe } = useBebe()
+  const [inicializado, setInicializado] = useState(false)
   const [onboardingConcluido, setOnboardingConcluido] = useState(false)
 
-  // Quando os bebês carregam, descobre se já passou pelo onboarding
+  // Quando os dados iniciais carregam, marca como inicializado e decide onboarding
   useEffect(() => {
-    if (!carregandoBebe) {
+    if (!carregandoBebe && !loading) {
+      setInicializado(true)
       setOnboardingConcluido(bebes.length > 0)
     }
-  }, [bebes, carregandoBebe])
+  }, [bebes, carregandoBebe, loading])
 
-  if (loading || (session && carregandoBebe)) {
+  // Só mostra SplashScreen na carga inicial fria do app (NUNCA durante o uso em background)
+  if (!inicializado && (loading || (session && carregandoBebe))) {
     return <SplashScreen />
   }
 

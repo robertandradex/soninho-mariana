@@ -45,23 +45,67 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
 
   const [arquivo, setArquivo] = useState<File | null>(null)
   const [previewUrl, setPreviewUrl] = useState<string | null>(null)
-  const [titulo, setTitulo] = useState('')
-  const [categoria, setCategoria] = useState<CategoriaDocumento>('exame')
-  const [dataDoc, setDataDoc] = useState(() => new Date().toISOString().split('T')[0])
-  const [medicoClinica, setMedicoClinica] = useState('')
-  const [observacoes, setObservacoes] = useState('')
+  const [titulo, setTitulo] = useState(() => sessionStorage.getItem('mariana_doc_titulo') || '')
+  const [categoria, setCategoria] = useState<CategoriaDocumento>(
+    () => (sessionStorage.getItem('mariana_doc_cat') as CategoriaDocumento) || 'exame'
+  )
+  const [dataDoc, setDataDoc] = useState(
+    () => sessionStorage.getItem('mariana_doc_data') || new Date().toISOString().split('T')[0]
+  )
+  const [medicoClinica, setMedicoClinica] = useState(
+    () => sessionStorage.getItem('mariana_doc_medico') || ''
+  )
+  const [observacoes, setObservacoes] = useState(
+    () => sessionStorage.getItem('mariana_doc_obs') || ''
+  )
 
   const [enviando, setEnviando] = useState(false)
   const [etapaEnvio, setEtapaEnvio] = useState('')
   const [erro, setErro] = useState<string | null>(null)
 
+  const atualizarTitulo = (val: string) => {
+    setTitulo(val)
+    sessionStorage.setItem('mariana_doc_titulo', val)
+  }
+  const atualizarCategoria = (val: CategoriaDocumento) => {
+    setCategoria(val)
+    sessionStorage.setItem('mariana_doc_cat', val)
+  }
+  const atualizarData = (val: string) => {
+    setDataDoc(val)
+    sessionStorage.setItem('mariana_doc_data', val)
+  }
+  const atualizarMedico = (val: string) => {
+    setMedicoClinica(val)
+    sessionStorage.setItem('mariana_doc_medico', val)
+  }
+  const atualizarObs = (val: string) => {
+    setObservacoes(val)
+    sessionStorage.setItem('mariana_doc_obs', val)
+  }
+
+  const limparRascunho = () => {
+    sessionStorage.removeItem('mariana_doc_modal_aberto')
+    sessionStorage.removeItem('mariana_doc_titulo')
+    sessionStorage.removeItem('mariana_doc_cat')
+    sessionStorage.removeItem('mariana_doc_data')
+    sessionStorage.removeItem('mariana_doc_medico')
+    sessionStorage.removeItem('mariana_doc_obs')
+  }
+
+  const handleFecharModal = () => {
+    limparRascunho()
+    onFechar()
+  }
+
   const processarArquivo = (file?: File) => {
     if (!file) return
+    console.log('Arquivo selecionado com sucesso:', file.name, file.type, file.size)
     setErro(null)
 
     // Limite de 20MB
     if (file.size > 20 * 1024 * 1024) {
-      setErro('O arquivo é maior que o limite de 20MB.')
+      setErro('O arquivo selecionado é maior que o limite de 20MB.')
       return
     }
 
@@ -76,7 +120,8 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
       try {
         const url = URL.createObjectURL(file)
         setPreviewUrl(url)
-      } catch {
+      } catch (e) {
+        console.warn('Falha ao gerar preview da imagem:', e)
         setPreviewUrl(null)
       }
     } else {
@@ -87,7 +132,8 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
     if (!titulo.trim()) {
       const nomeSemExt = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ')
       if (nomeSemExt.trim()) {
-        setTitulo(nomeSemExt.charAt(0).toUpperCase() + nomeSemExt.slice(1))
+        const novoTit = nomeSemExt.charAt(0).toUpperCase() + nomeSemExt.slice(1)
+        atualizarTitulo(novoTit)
       }
     }
   }
@@ -147,6 +193,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
         registrado_por: user?.id || null,
       })
 
+      limparRascunho()
       onSalvo(novoDoc)
       onFechar()
     } catch (err: any) {
@@ -162,14 +209,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
   }
 
   const modalContent = (
-    <div
-      className="doc-modal-overlay"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          onFechar()
-        }
-      }}
-    >
+    <div className="doc-modal-overlay">
       <motion.div
         className="doc-modal-sheet"
         initial={{ y: '100%', opacity: 0 }}
@@ -192,7 +232,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
               <p className="doc-modal-subtitle">Adicione exames, receitas ou laudos</p>
             </div>
           </div>
-          <button className="doc-modal-close-btn" onClick={onFechar} aria-label="Fechar">
+          <button className="doc-modal-close-btn" onClick={handleFecharModal} aria-label="Fechar">
             <X size={20} />
           </button>
         </div>
@@ -312,7 +352,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                     type="button"
                     key={catKey}
                     className={`doc-cat-chip ${ativo ? 'doc-cat-chip-ativo' : ''}`}
-                    onClick={() => setCategoria(catKey)}
+                    onClick={() => atualizarCategoria(catKey)}
                     style={
                       ativo
                         ? {
@@ -341,7 +381,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
               className="doc-form-input"
               placeholder="Ex: Hemograma completo, Receita Amoxicilina..."
               value={titulo}
-              onChange={(e) => setTitulo(e.target.value)}
+              onChange={(e) => atualizarTitulo(e.target.value)}
               required
             />
             {/* Sugestões rápidas */}
@@ -355,7 +395,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                     type="button"
                     key={sug}
                     className="doc-sugestao-tag"
-                    onClick={() => setTitulo(sug)}
+                    onClick={() => atualizarTitulo(sug)}
                   >
                     {sug}
                   </button>
@@ -375,7 +415,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                 type="date"
                 className="doc-form-input"
                 value={dataDoc}
-                onChange={(e) => setDataDoc(e.target.value)}
+                onChange={(e) => atualizarData(e.target.value)}
                 required
               />
             </div>
@@ -390,7 +430,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                 className="doc-form-input"
                 placeholder="Ex: Dra. Camila / Lab Daza"
                 value={medicoClinica}
-                onChange={(e) => setMedicoClinica(e.target.value)}
+                onChange={(e) => atualizarMedico(e.target.value)}
               />
             </div>
           </div>
@@ -403,7 +443,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
               rows={3}
               placeholder="Ex: Tomar 5ml a cada 8 horas por 7 dias; Jejum de 8h; Retorno previsto em 30 dias..."
               value={observacoes}
-              onChange={(e) => setObservacoes(e.target.value)}
+              onChange={(e) => atualizarObs(e.target.value)}
             />
           </div>
 
@@ -412,7 +452,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
             <button
               type="button"
               className="doc-modal-btn-cancelar"
-              onClick={onFechar}
+              onClick={handleFecharModal}
               disabled={enviando}
             >
               Cancelar
