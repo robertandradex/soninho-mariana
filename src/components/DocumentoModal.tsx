@@ -1,4 +1,5 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion } from 'framer-motion'
 import {
   X,
@@ -10,6 +11,7 @@ import {
   Stethoscope,
   Calendar,
   Sparkles,
+  RefreshCw,
 } from 'lucide-react'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
@@ -53,41 +55,56 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
   const [etapaEnvio, setEtapaEnvio] = useState('')
   const [erro, setErro] = useState<string | null>(null)
 
-  const fileInputRef = useRef<HTMLInputElement>(null)
-  const cameraInputRef = useRef<HTMLInputElement>(null)
-
-  const handleArquivoSelecionado = (file?: File) => {
+  const processarArquivo = (file?: File) => {
     if (!file) return
     setErro(null)
 
     // Limite de 20MB
     if (file.size > 20 * 1024 * 1024) {
-      setErro('O arquivo selecionado é maior que 20MB.')
+      setErro('O arquivo é maior que o limite de 20MB.')
       return
     }
 
     setArquivo(file)
 
-    if (file.type.startsWith('image/')) {
-      const url = URL.createObjectURL(file)
-      setPreviewUrl(url)
+    // Se for imagem, cria preview
+    const isImagem =
+      file.type.startsWith('image/') ||
+      /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(file.name)
+
+    if (isImagem) {
+      try {
+        const url = URL.createObjectURL(file)
+        setPreviewUrl(url)
+      } catch {
+        setPreviewUrl(null)
+      }
     } else {
       setPreviewUrl(null)
     }
 
-    // Se o título estiver vazio, sugere o nome original do arquivo
+    // Se o título estiver vazio, preenche com nome limpo do arquivo
     if (!titulo.trim()) {
       const nomeSemExt = file.name.replace(/\.[^/.]+$/, '').replace(/[-_]/g, ' ')
-      setTitulo(nomeSemExt.charAt(0).toUpperCase() + nomeSemExt.slice(1))
+      if (nomeSemExt.trim()) {
+        setTitulo(nomeSemExt.charAt(0).toUpperCase() + nomeSemExt.slice(1))
+      }
     }
+  }
+
+  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      processarArquivo(file)
+    }
+    // Reseta o input para permitir selecionar o mesmo arquivo se quiser trocar
+    e.target.value = ''
   }
 
   const removerArquivo = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl)
     setArquivo(null)
     setPreviewUrl(null)
-    if (fileInputRef.current) fileInputRef.current.value = ''
-    if (cameraInputRef.current) cameraInputRef.current.value = ''
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -97,11 +114,11 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
       return
     }
     if (!arquivo) {
-      setErro('Por favor, selecione ou tire uma foto do documento/exame.')
+      setErro('Por favor, anexe uma foto ou arquivo PDF do documento.')
       return
     }
     if (!titulo.trim()) {
-      setErro('Por favor, informe um título para o documento.')
+      setErro('Por favor, digite um título para identificar o documento.')
       return
     }
 
@@ -112,7 +129,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
       setEtapaEnvio('Enviando arquivo para o Supabase Storage...')
       const { url, path } = await uploadArquivoDocumento(bebeAtivo.id, arquivo)
 
-      setEtapaEnvio('Salvando informações no histórico...')
+      setEtapaEnvio('Salvando registro no histórico...')
       const novoDoc = await salvarRegistroDocumento({
         bebe_id: bebeAtivo.id,
         titulo: titulo.trim(),
@@ -123,7 +140,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
         arquivo_url: url,
         arquivo_path: path,
         arquivo_nome: arquivo.name,
-        arquivo_tipo: arquivo.type,
+        arquivo_tipo: arquivo.type || null,
         arquivo_tamanho: arquivo.size,
         registrado_por: user?.id || null,
       })
@@ -134,7 +151,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
       console.error('Erro ao salvar documento:', err)
       setErro(
         err.message ||
-          'Não foi possível salvar o documento. Verifique a tabela e o bucket do Supabase.'
+          'Não foi possível salvar o documento. Verifique as configurações do Supabase.'
       )
     } finally {
       setEnviando(false)
@@ -142,83 +159,83 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
     }
   }
 
-  return (
-    <div className="modal-overlay" onClick={onFechar}>
+  const modalContent = (
+    <div className="doc-modal-overlay" onClick={onFechar}>
       <motion.div
-        className="modal-content doc-modal-content"
-        initial={{ opacity: 0, y: 40, scale: 0.95 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        exit={{ opacity: 0, y: 30, scale: 0.95 }}
-        transition={{ type: 'spring', damping: 28, stiffness: 350 }}
+        className="doc-modal-sheet"
+        initial={{ y: '100%', opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        exit={{ y: '100%', opacity: 0 }}
+        transition={{ type: 'spring', damping: 28, stiffness: 320 }}
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Puxador táctil */}
+        <div className="doc-modal-drag-handle" />
+
         {/* Cabeçalho */}
-        <div className="modal-header">
+        <div className="doc-modal-header">
           <div className="doc-modal-title-wrap">
             <span className="doc-modal-icon-badge">📁</span>
             <div>
-              <h3 className="modal-titulo">Novo Documento ou Exame</h3>
-              <p className="modal-subtitulo">Adicione exames, receitas ou laudos</p>
+              <h3 className="doc-modal-title">Novo Documento ou Exame</h3>
+              <p className="doc-modal-subtitle">Adicione exames, receitas ou laudos</p>
             </div>
           </div>
-          <button className="modal-fechar-btn" onClick={onFechar} aria-label="Fechar">
+          <button className="doc-modal-close-btn" onClick={onFechar} aria-label="Fechar">
             <X size={20} />
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="doc-modal-form">
+        {/* Formulário com Scroll Interno */}
+        <form onSubmit={handleSubmit} className="doc-modal-body">
           {erro && (
             <div className="doc-modal-error">
-              <AlertCircle size={18} />
+              <AlertCircle size={18} style={{ flexShrink: 0 }} />
               <span>{erro}</span>
             </div>
           )}
 
-          {/* Área de Seleção de Arquivo / Foto */}
+          {/* Inputs invisíveis mas nativos acionados por Labels */}
+          <input
+            id="doc-input-file"
+            type="file"
+            accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp,.heic"
+            className="doc-native-hidden-input"
+            onChange={handleInputChange}
+          />
+          <input
+            id="doc-input-camera"
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="doc-native-hidden-input"
+            onChange={handleInputChange}
+          />
+
+          {/* Área de Seleção / Preview de Arquivo */}
           <div className="doc-upload-box">
             {!arquivo ? (
               <div className="doc-upload-dropzone">
-                <UploadCloud size={36} className="doc-upload-icon" />
+                <UploadCloud size={34} className="doc-upload-icon" />
                 <p className="doc-upload-prompt">
                   Anexe o arquivo PDF ou foto do documento
                 </p>
                 <span className="doc-upload-hint">PDF, JPG, PNG ou WEBP até 20MB</span>
 
                 <div className="doc-upload-buttons">
-                  <button
-                    type="button"
-                    className="doc-upload-btn-action"
-                    onClick={() => fileInputRef.current?.click()}
-                  >
+                  <label htmlFor="doc-input-file" className="doc-upload-btn-action">
                     <FileText size={16} />
-                    Selecionar Arquivo
-                  </button>
+                    <span>Selecionar Arquivo</span>
+                  </label>
 
-                  <button
-                    type="button"
+                  <label
+                    htmlFor="doc-input-camera"
                     className="doc-upload-btn-action doc-upload-btn-camera"
-                    onClick={() => cameraInputRef.current?.click()}
                   >
                     <Camera size={16} />
-                    Tirar Foto
-                  </button>
+                    <span>Tirar Foto</span>
+                  </label>
                 </div>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="application/pdf,image/*"
-                  style={{ display: 'none' }}
-                  onChange={(e) => handleArquivoSelecionado(e.target.files?.[0])}
-                />
-                <input
-                  ref={cameraInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  style={{ display: 'none' }}
-                  onChange={(e) => handleArquivoSelecionado(e.target.files?.[0])}
-                />
               </div>
             ) : (
               <div className="doc-file-preview-card">
@@ -228,7 +245,10 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                   </div>
                 ) : (
                   <div className="doc-preview-pdf-box">
-                    <FileText size={32} color="#ef4444" />
+                    <FileText size={28} color="#ef4444" />
+                    <span style={{ fontSize: '0.65rem', fontWeight: 800, color: '#ef4444' }}>
+                      PDF
+                    </span>
                   </div>
                 )}
 
@@ -237,18 +257,27 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                     {arquivo.name}
                   </div>
                   <div className="doc-file-size">
-                    {formatarTamanhoBytes(arquivo.size)}
+                    {formatarTamanhoBytes(arquivo.size)} • Pronto para envio
                   </div>
                 </div>
 
-                <button
-                  type="button"
-                  className="doc-file-remove-btn"
-                  onClick={removerArquivo}
-                  title="Remover arquivo"
-                >
-                  <X size={18} />
-                </button>
+                <div className="doc-file-actions-wrap">
+                  <label
+                    htmlFor="doc-input-file"
+                    className="doc-file-action-icon"
+                    title="Trocar arquivo"
+                  >
+                    <RefreshCw size={15} />
+                  </label>
+                  <button
+                    type="button"
+                    className="doc-file-action-icon doc-file-remove-btn"
+                    onClick={removerArquivo}
+                    title="Remover arquivo"
+                  >
+                    <X size={17} />
+                  </button>
+                </div>
               </div>
             )}
           </div>
@@ -360,11 +389,11 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
             />
           </div>
 
-          {/* Ações de Rodapé */}
-          <div className="modal-botoes" style={{ marginTop: '0.8rem' }}>
+          {/* Ações de Rodapé com Safe Area */}
+          <div className="doc-modal-footer">
             <button
               type="button"
-              className="btn-secundario"
+              className="doc-modal-btn-cancelar"
               onClick={onFechar}
               disabled={enviando}
             >
@@ -392,4 +421,6 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
       </motion.div>
     </div>
   )
+
+  return createPortal(modalContent, document.body)
 }

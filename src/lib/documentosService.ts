@@ -95,13 +95,23 @@ export async function uploadArquivoDocumento(
   bebeId: string,
   arquivo: File
 ): Promise<{ url: string; path: string }> {
-  const nomeLimpo = sanitizarNomeArquivo(arquivo.name)
+  const nomeLimpo = sanitizarNomeArquivo(arquivo.name || 'documento')
   const timestamp = Date.now()
   const path = `${bebeId}/${timestamp}_${nomeLimpo}`
+
+  let contentType = arquivo.type
+  if (!contentType || contentType === 'image/jpg') {
+    if (/\.jpe?g$/i.test(arquivo.name)) contentType = 'image/jpeg'
+    else if (/\.png$/i.test(arquivo.name)) contentType = 'image/png'
+    else if (/\.webp$/i.test(arquivo.name)) contentType = 'image/webp'
+    else if (/\.pdf$/i.test(arquivo.name)) contentType = 'application/pdf'
+    else contentType = arquivo.type || 'application/octet-stream'
+  }
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET_DOCUMENTOS)
     .upload(path, arquivo, {
+      contentType,
       cacheControl: '3600',
       upsert: false,
     })
@@ -109,7 +119,7 @@ export async function uploadArquivoDocumento(
   if (uploadError) {
     console.error('Erro no upload para o Supabase Storage:', uploadError)
     throw new Error(
-      `Falha no upload (${uploadError.message}). Verifique se o bucket 'documentos' foi criado no Supabase.`
+      `Falha no upload (${uploadError.message}). Verifique as permissões do bucket 'documentos' no Supabase.`
     )
   }
 

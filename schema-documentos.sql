@@ -87,9 +87,12 @@ values (
   'documentos',
   true,
   20971520, -- 20MB
-  array['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'application/pdf']
+  null      -- Permite qualquer documento e imagem (PDF, JPG, PNG, HEIC, etc)
 )
-on conflict (id) do nothing;
+on conflict (id) do update set
+  public = true,
+  file_size_limit = 20971520,
+  allowed_mime_types = null;
 
 -- Políticas de acesso ao Storage Bucket 'documentos'
 drop policy if exists "Autenticados podem fazer upload de documentos" on storage.objects;

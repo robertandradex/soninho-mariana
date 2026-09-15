@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Download, ExternalLink, Share2, FileText, Calendar, Stethoscope } from 'lucide-react'
 import type { DocumentoBebe } from '../types'
@@ -56,7 +57,7 @@ export default function DocumentoViewerModal({
     }
   }
 
-  return (
+  const modalContent = (
     <AnimatePresence>
       <div className="doc-viewer-overlay" onClick={onFechar}>
         <motion.div
@@ -195,4 +196,6 @@ export default function DocumentoViewerModal({
       </div>
     </AnimatePresence>
   )
+
+  return createPortal(modalContent, document.body)
 }
