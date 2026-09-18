@@ -24,6 +24,12 @@ export default function SweetSpotCard({ previsao }: SweetSpotCardProps) {
     calibracaoInfo,
   } = previsao
 
+  const tituloCard = dormindo
+    ? 'Dormindo Agora'
+    : ehNoite
+    ? 'Janela da Noite'
+    : 'Janela de Sono'
+
   return (
     <motion.div
       className="napper-sweetspot-card"
@@ -43,12 +49,23 @@ export default function SweetSpotCard({ previsao }: SweetSpotCardProps) {
           >
             {ehNoite ? <Moon size={18} className="text-purple-400" /> : <Sun size={18} className="text-amber-400" />}
           </div>
-          <div>
-            <h4 className="sweetspot-titulo">
-              {dormindo ? 'Ciclo de Sono em Andamento' : ehNoite ? 'Ritmo Noturno da Madrugada' : 'Janela de Sono (SweetSpot)'}
-            </h4>
+          <div className="sweetspot-head-text">
+            <div className="sweetspot-title-row">
+              <h4 className="sweetspot-titulo">{tituloCard}</h4>
+              <span
+                className="sweetspot-badge-fase"
+                style={{
+                  backgroundColor: `${faseCor}20`,
+                  borderColor: `${faseCor}50`,
+                  color: faseCor,
+                }}
+              >
+                <span className="sweetspot-badge-dot" style={{ backgroundColor: faseCor }} />
+                {faseLabel}
+              </span>
+            </div>
             <p className="sweetspot-sub">
-              Janela ideal para {idadeSemanas.toFixed(0)} semanas: <strong>{janela.min} a {janela.max} min</strong>
+              Janela ideal ({idadeSemanas.toFixed(0)} sem): <strong>{janela.min} a {janela.max} min</strong>
             </p>
             {calibracaoInfo?.motivoAjuste && !dormindo && (
               <p className="sweetspot-ajuste-tag">
@@ -62,18 +79,6 @@ export default function SweetSpotCard({ previsao }: SweetSpotCardProps) {
             )}
           </div>
         </div>
-
-        <span
-          className="sweetspot-badge-fase"
-          style={{
-            backgroundColor: `${faseCor}20`,
-            borderColor: `${faseCor}50`,
-            color: faseCor,
-          }}
-        >
-          <span className="sweetspot-badge-dot" style={{ backgroundColor: faseCor }} />
-          {faseLabel}
-        </span>
       </div>
 
       {/* 2. Barra Visual da Janela de Vigília (se acordada) */}
