@@ -1,6 +1,6 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Clock, Plus, CheckCircle2, Circle } from 'lucide-react'
+import { Clock, Plus, CheckCircle2, Circle, ChevronDown, Sparkles, Check } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
@@ -9,6 +9,14 @@ import LembreteModal, { type LembreteItem } from './LembreteModal'
 
 interface LembretesCardHomeProps {
   onAgendarNotificacoes?: (lembretes: LembreteItem[]) => void
+}
+
+function getHojeLocalKey(): string {
+  const d = new Date()
+  const y = d.getFullYear()
+  const m = String(d.getMonth() + 1).padStart(2, '0')
+  const dia = String(d.getDate()).padStart(2, '0')
+  return `${y}-${m}-${dia}`
 }
 
 function getEmojiTitulo(titulo: string): string {
@@ -30,6 +38,17 @@ function formatarHora(dataHoraIso: string): string {
   }
 }
 
+const STORAGE_DATAS_KEY = 'mariana_lembretes_datas_conclusao'
+
+function lerDatasConclusao(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(STORAGE_DATAS_KEY)
+    return raw ? JSON.parse(raw) : {}
+  } catch {
+    return {}
+  }
+}
+
 export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCardHomeProps) {
   const { bebeAtivo } = useBebe()
   const { user } = useAuth()
@@ -37,26 +56,59 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
   const [loading, setLoading] = useState(true)
   const [modalAberto, setModalAberto] = useState(false)
   const [lembreteParaEditar, setLembreteParaEditar] = useState<LembreteItem | null>(null)
-  const [concluidosHoje, setConcluidosHoje] = useState<Record<string, boolean>>({})
 
-  const hojeStr = new Date().toISOString().split('T')[0]
+  // Data local do dia atual (YYYY-MM-DD)
+  const [hojeKey, setHojeKey] = useState<string>(getHojeLocalKey)
+  // Mapeamento: { [lembreteId]: 'YYYY-MM-DD' da última conclusão }
+  const [datasConclusao, setDatasConclusao] = useState<Record<string, string>>(lerDatasConclusao)
 
-  // Carrega status de conclusão local para hoje
+  // Controle de expansão dos itens concluídos
+  const [mostrarConcluidos, setMostrarConcluidos] = useState(false)
+
+  // Referência estável para onAgendarNotificacoes para evitar re-renderizações e loops
+  const onAgendarRef = useRef(onAgendarNotificacoes)
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(`mariana_lembretes_check_${hojeStr}`)
-      if (raw) setConcluidosHoje(JSON.parse(raw))
-    } catch {
-      /* silencioso */
+    onAgendarRef.current = onAgendarNotificacoes
+  }, [onAgendarNotificacoes])
+
+  // Atualiza data local na virada do dia ou quando o app volta do background
+  useEffect(() => {
+    const checarViradaDia = () => {
+      const novaData = getHojeLocalKey()
+      setHojeKey((antiga) => {
+        if (antiga !== novaData) {
+          // Virou o dia! Recarrega datas
+          setDatasConclusao(lerDatasConclusao())
+          return novaData
+        }
+        return antiga
+      })
     }
-  }, [hojeStr])
+
+    document.addEventListener('visibilitychange', checarViradaDia)
+    window.addEventListener('focus', checarViradaDia)
+    const interval = setInterval(checarViradaDia, 60_000)
+
+    return () => {
+      document.removeEventListener('visibilitychange', checarViradaDia)
+      window.removeEventListener('focus', checarViradaDia)
+      clearInterval(interval)
+    }
+  }, [])
 
   const alternarConclusao = (id: string, e: React.MouseEvent) => {
     e.stopPropagation()
-    setConcluidosHoje((prev) => {
-      const proximo = { ...prev, [id]: !prev[id] }
+    const estaFeitoHoje = datasConclusao[id] === hojeKey
+
+    setDatasConclusao((prev) => {
+      const proximo = { ...prev }
+      if (estaFeitoHoje) {
+        delete proximo[id] // desmarca
+      } else {
+        proximo[id] = hojeKey // marca como feito hoje
+      }
       try {
-        localStorage.setItem(`mariana_lembretes_check_${hojeStr}`, JSON.stringify(proximo))
+        localStorage.setItem(STORAGE_DATAS_KEY, JSON.stringify(proximo))
       } catch {
         /* silencioso */
       }
@@ -64,9 +116,11 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
     })
   }
 
-  const buscarLembretes = useCallback(async () => {
+  const buscarLembretes = useCallback(async (silencioso = false) => {
     if (!bebeAtivo) return
-    setLoading(true)
+    if (!silencioso && lembretes.length === 0) {
+      setLoading(true)
+    }
     try {
       const { data } = await supabase
         .from('lembretes')
@@ -77,26 +131,32 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
 
       const lista = (data as LembreteItem[]) || []
       setLembretes(lista)
-      if (onAgendarNotificacoes) {
-        onAgendarNotificacoes(lista)
-      }
+      onAgendarRef.current?.(lista)
     } catch {
       /* silencioso */
     } finally {
       setLoading(false)
     }
-  }, [bebeAtivo, onAgendarNotificacoes])
+  }, [bebeAtivo, lembretes.length])
 
   useEffect(() => {
     buscarLembretes()
+  }, [buscarLembretes])
+
+  const handleRealtimeChange = useCallback(() => {
+    buscarLembretes(true)
   }, [buscarLembretes])
 
   useRealtimeSync({
     bebeId: bebeAtivo?.id,
     tabelas: ['lembretes'],
     userId: user?.id,
-    onChange: buscarLembretes,
+    onChange: handleRealtimeChange,
   })
+
+  // Divide entre pendentes para hoje e já concluídos hoje
+  const pendentes = lembretes.filter((l) => datasConclusao[l.id] !== hojeKey)
+  const concluidos = lembretes.filter((l) => datasConclusao[l.id] === hojeKey)
 
   return (
     <div className="napper-lembretes-card">
@@ -122,7 +182,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
         </button>
       </div>
 
-      {loading ? (
+      {loading && lembretes.length === 0 ? (
         <div style={{ padding: '0.75rem 0' }}>
           <div className="historico-skeleton" style={{ height: '44px', borderRadius: '12px' }} />
         </div>
@@ -136,61 +196,167 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
         >
           <span className="lembretes-vazio-icon">💊</span>
           <div>
-            <p className="lembretes-vazio-title">Nenhum lembrete para hoje</p>
-            <p className="lembretes-vazio-desc">Toque para marcar horário (ex: Vitamina D às 10h todo dia)</p>
+            <p className="lembretes-vazio-title">Nenhum lembrete cadastrado</p>
+            <p className="lembretes-vazio-desc">Toque para agendar (ex: Vitamina D às 10h todo dia)</p>
           </div>
         </div>
       ) : (
         <div className="lembretes-lista">
-          {lembretes.map((l) => {
-            const feito = !!concluidosHoje[l.id]
-            const horaFormatada = formatarHora(l.data_hora)
-            const emoji = getEmojiTitulo(l.titulo)
+          {/* Se todos foram concluídos hoje, mostra card de celebração */}
+          {pendentes.length === 0 && concluidos.length > 0 && (
+            <motion.div
+              className="lembretes-concluidos-banner"
+              initial={{ opacity: 0, scale: 0.96 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.3 }}
+            >
+              <Sparkles size={20} className="text-emerald-400" />
+              <div>
+                <p className="lembretes-concluidos-title">Tudo pronto por hoje! ✨</p>
+                <p className="lembretes-concluidos-sub">
+                  Todos os cuidados do dia foram realizados. Amanhã os lembretes reaparecem aqui.
+                </p>
+              </div>
+            </motion.div>
+          )}
 
-            return (
-              <motion.div
-                key={l.id}
-                className={`lembrete-item ${feito ? 'lembrete-item-feito' : ''}`}
-                onClick={() => {
-                  setLembreteParaEditar(l)
-                  setModalAberto(true)
-                }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <button
-                  type="button"
-                  className={`lembrete-checkbox ${feito ? 'lembrete-checkbox-checked' : ''}`}
-                  onClick={(e) => alternarConclusao(l.id, e)}
-                  aria-label={feito ? 'Desmarcar' : 'Marcar como feito'}
+          {/* Lembretes Pendentes de Hoje */}
+          <AnimatePresence>
+            {pendentes.map((l) => {
+              const horaFormatada = formatarHora(l.data_hora)
+              const emoji = getEmojiTitulo(l.titulo)
+
+              return (
+                <motion.div
+                  key={l.id}
+                  className="lembrete-item"
+                  onClick={() => {
+                    setLembreteParaEditar(l)
+                    setModalAberto(true)
+                  }}
+                  layout
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.9, height: 0, margin: 0 }}
+                  transition={{ duration: 0.25 }}
+                  whileTap={{ scale: 0.98 }}
                 >
-                  {feito ? <CheckCircle2 size={20} /> : <Circle size={20} />}
-                </button>
+                  <button
+                    type="button"
+                    className="lembrete-checkbox"
+                    onClick={(e) => alternarConclusao(l.id, e)}
+                    aria-label="Marcar como feito"
+                    title="Marcar como feito hoje"
+                  >
+                    <Circle size={22} />
+                  </button>
 
-                <div className="lembrete-info">
-                  <div className="lembrete-linha-superior">
-                    <span className="lembrete-emoji">{emoji}</span>
-                    <span className={`lembrete-titulo ${feito ? 'lembrete-titulo-feito' : ''}`}>
-                      {l.titulo}
-                    </span>
+                  <div className="lembrete-info">
+                    <div className="lembrete-linha-superior">
+                      <span className="lembrete-emoji">{emoji}</span>
+                      <span className="lembrete-titulo">{l.titulo}</span>
+                    </div>
+
+                    <div className="lembrete-linha-sub">
+                      <span className="lembrete-hora-tag">
+                        <Clock size={11} /> {horaFormatada}
+                      </span>
+                      {l.recorrencia === 'diaria' && (
+                        <span className="lembrete-rec-tag">Todo dia</span>
+                      )}
+                      {l.descricao && (
+                        <span className="lembrete-nota-preview">• {l.descricao}</span>
+                      )}
+                    </div>
                   </div>
 
-                  <div className="lembrete-linha-sub">
-                    <span className="lembrete-hora-tag">
-                      <Clock size={11} /> {horaFormatada}
-                    </span>
-                    {l.recorrencia === 'diaria' && (
-                      <span className="lembrete-rec-tag">Todo dia</span>
-                    )}
-                    {l.descricao && (
-                      <span className="lembrete-nota-preview">• {l.descricao}</span>
-                    )}
-                  </div>
+                  <span className="lembrete-acao-marcar">Marcar feito</span>
+                </motion.div>
+              )
+            })}
+          </AnimatePresence>
+
+          {/* Seção de Concluídos Hoje (Recolhida / Expansível) */}
+          {concluidos.length > 0 && (
+            <div className="lembretes-concluidos-area">
+              <button
+                type="button"
+                className="lembretes-concluidos-toggle"
+                onClick={() => setMostrarConcluidos((v) => !v)}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                  <Check size={14} className="text-emerald-400" />
+                  <span>
+                    {concluidos.length} {concluidos.length === 1 ? 'concluído hoje' : 'concluídos hoje'}
+                  </span>
                 </div>
+                <ChevronDown
+                  size={14}
+                  style={{
+                    transform: mostrarConcluidos ? 'rotate(180deg)' : 'none',
+                    transition: 'transform 0.2s',
+                  }}
+                />
+              </button>
 
-                {feito && <span className="lembrete-badge-feito">Feito hoje ✓</span>}
-              </motion.div>
-            )
-          })}
+              <AnimatePresence>
+                {mostrarConcluidos && (
+                  <motion.div
+                    className="lembretes-concluidos-lista"
+                    initial={{ opacity: 0, height: 0 }}
+                    animate={{ opacity: 1, height: 'auto' }}
+                    exit={{ opacity: 0, height: 0 }}
+                    transition={{ duration: 0.2 }}
+                  >
+                    {concluidos.map((l) => {
+                      const horaFormatada = formatarHora(l.data_hora)
+                      const emoji = getEmojiTitulo(l.titulo)
+
+                      return (
+                        <div
+                          key={l.id}
+                          className="lembrete-item lembrete-item-feito"
+                          onClick={() => {
+                            setLembreteParaEditar(l)
+                            setModalAberto(true)
+                          }}
+                        >
+                          <button
+                            type="button"
+                            className="lembrete-checkbox lembrete-checkbox-checked"
+                            onClick={(e) => alternarConclusao(l.id, e)}
+                            title="Desmarcar"
+                          >
+                            <CheckCircle2 size={20} />
+                          </button>
+
+                          <div className="lembrete-info">
+                            <div className="lembrete-linha-superior">
+                              <span className="lembrete-emoji">{emoji}</span>
+                              <span className="lembrete-titulo lembrete-titulo-feito">
+                                {l.titulo}
+                              </span>
+                            </div>
+
+                            <div className="lembrete-linha-sub">
+                              <span className="lembrete-hora-tag">
+                                <Clock size={11} /> {horaFormatada}
+                              </span>
+                              {l.recorrencia === 'diaria' && (
+                                <span className="lembrete-rec-tag">Todo dia</span>
+                              )}
+                            </div>
+                          </div>
+
+                          <span className="lembrete-badge-feito">Feito hoje ✓</span>
+                        </div>
+                      )
+                    })}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
+          )}
         </div>
       )}
 
@@ -201,7 +367,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
             onFechar={() => setModalAberto(false)}
             onSalvo={() => {
               setModalAberto(false)
-              buscarLembretes()
+              buscarLembretes(true)
             }}
             lembreteEdicao={lembreteParaEditar}
           />

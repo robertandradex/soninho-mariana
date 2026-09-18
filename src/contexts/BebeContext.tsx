@@ -66,7 +66,13 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       .limit(1)
       .maybeSingle()
 
-    setSonoAtual(aberto ?? null)
+    setSonoAtual((prev) => {
+      const proximo = aberto ?? null
+      if (prev?.id === proximo?.id && prev?.inicio === proximo?.inicio && prev?.fim === proximo?.fim) {
+        return prev
+      }
+      return proximo
+    })
 
     const { data: fechado } = await supabase
       .from('sono')
@@ -77,7 +83,13 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       .limit(1)
       .maybeSingle()
 
-    setUltimoSono(fechado ?? null)
+    setUltimoSono((prev) => {
+      const proximo = fechado ?? null
+      if (prev?.id === proximo?.id && prev?.inicio === proximo?.inicio && prev?.fim === proximo?.fim) {
+        return prev
+      }
+      return proximo
+    })
   }, [])
 
   const recarregarBebe = useCallback(async () => {

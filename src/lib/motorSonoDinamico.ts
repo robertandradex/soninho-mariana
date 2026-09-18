@@ -82,6 +82,18 @@ export interface PrevisaoSonoDinamica {
   timelineAdaptada: EventoTimeline[]
 }
 
+function obterNomeCiclo(data: Date, tipo: 'soneca' | 'noite'): string {
+  const h = data.getHours()
+  if (tipo === 'noite' || h >= 20 || h < 6) {
+    if (h >= 0 && h < 6) return 'Madrugada'
+    return 'Sono Noturno'
+  }
+  if (h >= 6 && h < 11) return 'Soneca Manhã'
+  if (h >= 11 && h < 15) return 'Soneca Tarde'
+  if (h >= 15 && h < 19) return 'Soneca Fim Tarde'
+  return 'Sonequinha'
+}
+
 export function calcularPrevisaoDinamica(params: {
   bebeAtivo: Bebe | null
   sonoAtual: RegistroSono | null
@@ -95,7 +107,7 @@ export function calcularPrevisaoDinamica(params: {
 
   const idadeSemanas = params.bebeAtivo?.data_nascimento
     ? calcularIdadeSemanas(params.bebeAtivo.data_nascimento, agora)
-    : 3.5
+    : 4.0
 
   const ehRecemNascido = idadeSemanas <= 10
   const janela = obterJanelaVigilia(idadeSemanas)
@@ -108,9 +120,14 @@ export function calcularPrevisaoDinamica(params: {
     horarioAcordou = new Date(params.sonoAtual.inicio)
   }
 
-  const minutosAcordada = dormindo
+  let minutosAcordadaBrutos = dormindo
     ? 0
     : Math.max(0, Math.round((agora.getTime() - horarioAcordou.getTime()) / 60_000))
+
+  // Proteção: se passou de 2h30 acordada sem registro de sono (para recém-nascido),
+  // provavelmente houve uma soneca não lançada no app.
+  const provavelSonecaNaoLancada = !dormindo && minutosAcordadaBrutos > (ehRecemNascido ? 150 : 240)
+  const minutosAcordada = provavelSonecaNaoLancada ? janela.ideal : minutosAcordadaBrutos
 
   const formatarTempo = (min: number) => {
     if (min < 1) return '< 1 min'
@@ -131,10 +148,10 @@ export function calcularPrevisaoDinamica(params: {
   let tempoAteProximoSonoStr = ''
   if (minutosAteProximoSono > 1) {
     tempoAteProximoSonoStr = `em ${minutosAteProximoSono}m`
-  } else if (minutosAteProximoSono >= -8) {
-    tempoAteProximoSonoStr = 'agora (SweetSpot)'
+  } else if (minutosAteProximoSono >= -10) {
+    tempoAteProximoSonoStr = 'Ninar agora'
   } else {
-    tempoAteProximoSonoStr = 'janela limite'
+    tempoAteProximoSonoStr = 'Ninar urgente'
   }
 
   // 3. Fase do SweetSpot
@@ -146,41 +163,52 @@ export function calcularPrevisaoDinamica(params: {
   let dicaAcolhedora = ''
 
   if (dormindo) {
-    faseLabel = 'Dormindo Tranquila'
+    faseLabel = 'Dormindo'
     faseCor = '#a78bfa'
-    mensagemDestaque = `Mariana está dormindo há ${formatarTempo(Math.round((agora.getTime() - new Date(params.sonoAtual!.inicio).getTime()) / 60_000))}.`
+    const duracaoAtualMin = Math.max(0, Math.round((agora.getTime() - new Date(params.sonoAtual!.inicio).getTime()) / 60_000))
+    mensagemDestaque = `Mariana está dormindo há ${formatarTempo(duracaoAtualMin)}.`
     dicaAcolhedora = ehNoite
-      ? 'Ambiente silencioso e escuro para favorecer ciclos profundos de sono noturno.'
-      : 'Soneca reparadora do dia em andamento. Aproveite para descansar também!'
+      ? 'Ambiente em penumbra e silencioso para favorecer ciclos profundos de descanso.'
+      : 'Soneca do dia em andamento. Aproveite para descansar também!'
+  } else if (provavelSonecaNaoLancada) {
+    faseSweetSpot = 'sweetspot'
+    faseLabel = 'Hora de Ninar'
+    faseCor = '#34d399'
+    mensagemDestaque = `Faz bastante tempo desde o último registro. Mariana já deve estar no ponto para a próxima soneca.`
+    dicaAcolhedora = `Janela média para ${idadeSemanas.toFixed(0)} semanas: ${janela.min} a ${janela.max} min acordada.`
   } else {
     if (minutosAcordada < janela.min * 0.75) {
       faseSweetSpot = 'calmo'
       faseLabel = 'Alerta Calmo'
       faseCor = '#38bdf8'
       mensagemDestaque = ehNoite
-        ? `Mariana acordou às ${horaAcordouStr} para mamar/troca. Momento ideal para cuidados calmos.`
-        : `Mariana acordou às ${horaAcordouStr}. Ótimo momento para mamar e trocar na calma.`
-      dicaAcolhedora = `Janela recomendada para ${idadeSemanas.toFixed(0)} semanas: ${janela.min} a ${janela.max} min.`
+        ? `Mariana acordou às ${horaAcordouStr}. Momento ideal para mamada ou troca na penumbra.`
+        : `Mariana acordou às ${horaAcordouStr}. Ótimo momento para mamar e interagir na calma.`
+      dicaAcolhedora = `Janela recomendada para ${idadeSemanas.toFixed(0)} semanas: ${janela.min} a ${janela.max} min acordada.`
     } else if (minutosAcordada <= janela.max) {
       faseSweetSpot = 'sweetspot'
-      faseLabel = 'Zona SweetSpot (Hora de Ninar)'
+      faseLabel = 'SweetSpot Ideal'
       faseCor = '#34d399'
-      mensagemDestaque = `SweetSpot atingido! Janela ideal para Mariana adormecer é entre ${horaAcordouStr} e ${proximoSonoHoraStr}.`
+      if (agora.getTime() >= proximoSonoAlvo.getTime()) {
+        mensagemDestaque = `Hora de Ninar! Mariana completou ${minutosAcordada} min acordada (hora ideal: ~${proximoSonoHoraStr}). Inicie o ritual agora.`
+      } else {
+        mensagemDestaque = `SweetSpot se aproximando! Janela ideal para Mariana adormecer é por volta das ${proximoSonoHoraStr}.`
+      }
       dicaAcolhedora = ehNoite
-        ? 'Penumbra, ruído branco suave ou aconchego no colo facilitam o retorno ao sono.'
-        : 'Sinais de sono: olhar vago, bocejo ou esfregar o rostinho. Inicie o ritual agora.'
+        ? 'Penumbra, ruído branco suave e colo facilitam o retorno tranquilo ao sono.'
+        : 'Sinais de sono: olhar fixo, bocejo ou esfregar o rosto. Prepare o bercinho ou colo.'
     } else if (minutosAcordada <= janela.max + 15) {
       faseSweetSpot = 'limite'
       faseLabel = 'Janela Limite'
       faseCor = '#f59e0b'
-      mensagemDestaque = `Mariana está acordada há ${minutosAcordada} min (limite da janela para ${idadeSemanas.toFixed(0)} sem).`
-      dicaAcolhedora = 'Comece a acalmar a bebê agora para evitar irritabilidade por sobrecansaço.'
+      mensagemDestaque = `Mariana está acordada há ${minutosAcordada} min (limite da janela para ${idadeSemanas.toFixed(0)} semanas).`
+      dicaAcolhedora = 'Comece a ninar a bebê agora para evitar que ela entre em sobrecansaço e lute contra o sono.'
     } else {
       faseSweetSpot = 'sobrecansaço'
-      faseLabel = 'Atenção: Sobrecansaço'
+      faseLabel = 'Sobrecansaço'
       faseCor = '#ef4444'
-      mensagemDestaque = `Mariana passou de ${janela.max} min acordada. Bebês pequenos cansam rápido!`
-      dicaAcolhedora = 'Sobrecansaço libera cortisol e dificulta o sono. Ambientes bem escuros e ninadas ajudam a relaxar.'
+      mensagemDestaque = `Mariana passou de ${janela.max} min acordada. Bebês pequenos cansam rápido e ficam irritados.`
+      dicaAcolhedora = 'Sobrecansaço libera cortisol. Reduza estímulos, escureça o quarto e ninhe com paciência.'
     }
   }
 
@@ -195,6 +223,10 @@ export function calcularPrevisaoDinamica(params: {
     const duracaoEsperada = ehNoite ? 120 : janela.sonoEstimadoCicloMin
     const horaPrevistaAcordar = new Date(new Date(params.sonoAtual!.inicio).getTime() + duracaoEsperada * 60_000)
     valorChip = `~${horaPrevistaAcordar.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+  } else if (minutosAcordada >= janela.ideal) {
+    labelChip = 'Hora de Ninar'
+    iconeChip = '✨'
+    valorChip = 'Agora'
   } else if (ehNoite) {
     labelChip = 'Voltar a dormir'
     iconeChip = '🌙'
@@ -205,11 +237,26 @@ export function calcularPrevisaoDinamica(params: {
     valorChip = tempoAteProximoSonoStr
   }
 
-  // 5. Projeção Realista dos Próximos Ciclos
+  // 5. Projeção Realista dos Próximos Ciclos (Nunca no passado!)
   const ciclosProjetados: CicloProjetado[] = []
-  let cursorTempo = dormindo
-    ? new Date(new Date(params.sonoAtual!.inicio).getTime() + (ehNoite ? 120 : janela.sonoEstimadoCicloMin) * 60_000)
-    : proximoSonoAlvo
+  
+  // Ponto de partida da projeção:
+  // Se está dormindo, parte do momento previsto de acordar (no futuro).
+  // Se está acordada, NUNCA parte do passado: se a hora ideal já passou,
+  // parte de AGORA + 5 minutos (tempo de ninar e adormecer).
+  let cursorTempo: Date
+  if (dormindo) {
+    const duracaoEsperada = ehNoite ? 120 : janela.sonoEstimadoCicloMin
+    const previsaoFim = new Date(new Date(params.sonoAtual!.inicio).getTime() + duracaoEsperada * 60_000)
+    cursorTempo = previsaoFim.getTime() > agora.getTime()
+      ? previsaoFim
+      : new Date(agora.getTime() + 10 * 60_000)
+  } else {
+    // Se ainda está antes da hora ideal, usa a hora ideal; se já passou, usa agora + 5min
+    cursorTempo = proximoSonoAlvo.getTime() > agora.getTime()
+      ? proximoSonoAlvo
+      : new Date(agora.getTime() + 5 * 60_000)
+  }
 
   for (let i = 1; i <= 3; i++) {
     const horaC = cursorTempo.getHours()
@@ -223,16 +270,21 @@ export function calcularPrevisaoDinamica(params: {
     const strIni = cursorTempo.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
     const strFim = fimSono.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
 
+    const tipoCiclo: 'soneca' | 'noite' = ehCicloNoite ? 'noite' : 'soneca'
+    const nomeAmigavel = obterNomeCiclo(cursorTempo, tipoCiclo)
+    const duracaoHoras = (duracaoSonoMin / 60).toFixed(1).replace('.0', '')
+
     ciclosProjetados.push({
       horaInicio: strIni,
       horaFim: strFim,
       duracaoMin: duracaoSonoMin,
-      tipo: ehCicloNoite ? 'noite' : 'soneca',
-      titulo: ehCicloNoite ? `Sono Noturno ${i}` : `Soneca ${i} do dia`,
-      subtitulo: `~${Math.round(duracaoSonoMin / 60)}h${duracaoSonoMin % 60 ? '30' : ''} de soninho (acorda ~${strFim})`,
+      tipo: tipoCiclo,
+      titulo: nomeAmigavel,
+      subtitulo: `~${duracaoHoras}h soninho (acorda ~${strFim})`,
       icone: ehCicloNoite ? '🌙' : '⛅',
     })
 
+    // Próxima vigília após acordar
     cursorTempo = new Date(fimSono.getTime() + janela.ideal * 60_000)
   }
 

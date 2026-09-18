@@ -70,7 +70,16 @@ export default function SweetSpotCard({ previsao }: SweetSpotCardProps) {
         <div className="sweetspot-progress-section">
           <div className="sweetspot-progress-labels">
             <span>Acordada: <strong>{minutosAcordada} min</strong></span>
-            <span>Hora ideal: <strong>{proximoSonoHoraStr}</strong></span>
+            <span>
+              Hora ideal:{' '}
+              <strong>
+                {minutosAcordada > janela.max
+                  ? `Expirou (~${proximoSonoHoraStr})`
+                  : minutosAcordada >= janela.ideal
+                  ? `Ninar agora`
+                  : proximoSonoHoraStr}
+              </strong>
+            </span>
           </div>
 
           <div className="sweetspot-progress-track">

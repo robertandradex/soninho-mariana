@@ -54,6 +54,13 @@ export default function HomePage() {
 
   const [tick, setTick] = useState(0)
 
+  const handleAgendarLembretes = useCallback(
+    (lembretes: any[]) => {
+      if (bebeAtivo) agendarLembretes(lembretes, bebeAtivo.nome)
+    },
+    [bebeAtivo, agendarLembretes]
+  )
+
   // Previsão dinâmica pediátrica de sono (SweetSpot real baseado na idade)
   const previsaoDinamica = useMemo(() => {
     return calcularPrevisaoDinamica({
@@ -294,11 +301,7 @@ export default function HomePage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4, delay: 0.35 }}
         >
-          <LembretesCardHome
-            onAgendarNotificacoes={(lembretes) => {
-              if (bebeAtivo) agendarLembretes(lembretes, bebeAtivo.nome)
-            }}
-          />
+          <LembretesCardHome onAgendarNotificacoes={handleAgendarLembretes} />
         </motion.div>
 
         {/* 8. FUNÇÕES MAIS ACESSADAS (DINÂMICO PELO CASAL) */}

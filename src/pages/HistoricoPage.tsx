@@ -28,6 +28,7 @@ type AbaNapper =
   | 'registros'
 
 const ABAS: { id: AbaNapper; label: string; icon: string }[] = [
+  { id: 'registros', label: 'Histórico', icon: '📜' },
   { id: 'resumo', label: 'Resumo', icon: '📊' },
   { id: 'crescimento', label: 'Crescimento', icon: '📏' },
   { id: 'sonecas', label: 'Sonecas', icon: '⛅' },
@@ -35,7 +36,6 @@ const ABAS: { id: AbaNapper; label: string; icon: string }[] = [
   { id: 'noite', label: 'Noite', icon: '🌙' },
   { id: 'alimentacao', label: 'Alimentação', icon: '🍼' },
   { id: 'fraldas', label: 'Fraldas', icon: '🩲' },
-  { id: 'registros', label: 'Histórico', icon: '📜' },
 ]
 
 function formatarMinutosEmHoras(totalMin: number): string {
@@ -55,7 +55,7 @@ export default function HistoricoPage() {
   const { bebeAtivo } = useBebe()
   const { obterInfoAutor } = useCuidadores()
 
-  const [abaAtiva, setAbaAtiva] = useState<AbaNapper>('resumo')
+  const [abaAtiva, setAbaAtiva] = useState<AbaNapper>('registros')
   const [diasFiltro, setDiasFiltro] = useState<number>(7)
 
   const [registrosSono, setRegistrosSono] = useState<RegistroSono[]>([])
