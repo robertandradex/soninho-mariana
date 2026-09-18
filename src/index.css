@@ -4413,6 +4413,20 @@ input {
   margin-top: 2px;
 }
 
+.sweetspot-ajuste-tag {
+  font-size: 0.68rem;
+  color: #38bdf8;
+  background: rgba(56, 189, 248, 0.1);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 6px;
+  margin-top: 4px;
+  line-height: 1.2;
+}
+
 .sweetspot-badge-fase {
   display: inline-flex;
   align-items: center;

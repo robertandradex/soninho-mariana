@@ -4,7 +4,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
-import type { EventoTimeline, RespostaPrever, RegistroFralda, RegistroAmamentacao } from '../types'
+import type { EventoTimeline, RespostaPrever, RegistroFralda, RegistroAmamentacao, RegistroSono } from '../types'
 import CircadianClock from '../components/CircadianClock'
 import SleepButton from '../components/SleepButton'
 import LembretesCardHome from '../components/LembretesCardHome'
@@ -52,6 +52,8 @@ export default function HomePage() {
   const autorFralda = ultimaFralda?.registrado_por ? obterInfoAutor(ultimaFralda.registrado_por) : null
   const autorAlim = ultimaAlim?.registrado_por ? obterInfoAutor(ultimaAlim.registrado_por) : null
 
+  const [historicoSonos, setHistoricoSonos] = useState<RegistroSono[]>([])
+
   const [tick, setTick] = useState(0)
 
   const handleAgendarLembretes = useCallback(
@@ -61,14 +63,15 @@ export default function HomePage() {
     [bebeAtivo, agendarLembretes]
   )
 
-  // Previsão dinâmica pediátrica de sono (SweetSpot real baseado na idade)
+  // Previsão dinâmica adaptativa (Histórico da Mariana + Ritmo Circadiano + Última Soneca)
   const previsaoDinamica = useMemo(() => {
     return calcularPrevisaoDinamica({
       bebeAtivo,
       sonoAtual,
       ultimoSono,
+      historicoSonos,
     })
-  }, [bebeAtivo, sonoAtual, ultimoSono, tick])
+  }, [bebeAtivo, sonoAtual, ultimoSono, historicoSonos, tick])
 
   // Atualiza contadores a cada 30 segundos
   useEffect(() => {
@@ -95,7 +98,7 @@ export default function HomePage() {
     }
   }, [bebeAtivo, agendarSoneca])
 
-  // Carrega última fralda e última mamada para a faixa de status rápido do Napper
+  // Carrega última fralda, última mamada e histórico de sonos recentes para calibrar o SweetSpot
   const carregarStatusRecente = useCallback(async () => {
     if (!bebeAtivo) return
 
@@ -120,6 +123,19 @@ export default function HomePage() {
       .limit(1)
       .maybeSingle()
     if (alim) setUltimaAlim(alim)
+
+    // Busca os sonos dos últimos 7 dias para alimentar o algoritmo adaptativo da Mariana
+    const corteSeteDias = new Date()
+    corteSeteDias.setDate(corteSeteDias.getDate() - 7)
+    const { data: sonos } = await supabase
+      .from('sono')
+      .select('*')
+      .eq('bebe_id', bebeAtivo.id)
+      .gte('inicio', corteSeteDias.toISOString())
+      .not('fim', 'is', null)
+      .order('inicio', { ascending: false })
+      .limit(30)
+    if (sonos) setHistoricoSonos(sonos)
   }, [bebeAtivo])
 
   useEffect(() => {

@@ -21,6 +21,7 @@ export default function SweetSpotCard({ previsao }: SweetSpotCardProps) {
     mensagemDestaque,
     dicaAcolhedora,
     ciclosProjetados,
+    calibracaoInfo,
   } = previsao
 
   return (
@@ -49,6 +50,16 @@ export default function SweetSpotCard({ previsao }: SweetSpotCardProps) {
             <p className="sweetspot-sub">
               Janela ideal para {idadeSemanas.toFixed(0)} semanas: <strong>{janela.min} a {janela.max} min</strong>
             </p>
+            {calibracaoInfo?.motivoAjuste && !dormindo && (
+              <p className="sweetspot-ajuste-tag">
+                <span>⚡ {calibracaoInfo.motivoAjuste}</span>
+              </p>
+            )}
+            {calibracaoInfo?.calibradoComHistorico && !calibracaoInfo?.motivoAjuste && !dormindo && (
+              <p className="sweetspot-ajuste-tag">
+                <span>✨ Calibrado com o ritmo real da Mariana</span>
+              </p>
+            )}
           </div>
         </div>
 

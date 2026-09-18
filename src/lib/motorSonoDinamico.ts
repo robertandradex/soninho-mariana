@@ -56,6 +56,13 @@ export interface CicloProjetado {
   icone: string
 }
 
+export interface CalibracaoInfo {
+  calibradoComHistorico: boolean
+  qtdRegistros: number
+  motivoAjuste?: string
+  diferencaMin?: number
+}
+
 export interface PrevisaoSonoDinamica {
   idadeSemanas: number
   ehRecemNascido: boolean // <= 10 semanas
@@ -80,6 +87,7 @@ export interface PrevisaoSonoDinamica {
   dicaAcolhedora: string
   ciclosProjetados: CicloProjetado[]
   timelineAdaptada: EventoTimeline[]
+  calibracaoInfo?: CalibracaoInfo
 }
 
 function obterNomeCiclo(data: Date, tipo: 'soneca' | 'noite'): string {
@@ -94,10 +102,140 @@ function obterNomeCiclo(data: Date, tipo: 'soneca' | 'noite'): string {
   return 'Sonequinha'
 }
 
+/**
+ * Calibra a janela ideal adaptativa cruzando:
+ * 1. Linha de base médica da idade (SBP / AAP)
+ * 2. Média real das janelas de vigília e duração de sonos da Mariana (últimos dias)
+ * 3. Duração da soneca anterior (soneca curta acelera cansaço; longa estende)
+ * 4. Período do dia (janela matinal mais curta; vespertina com cansaço acumulado)
+ */
+function calibrarJanelaAdaptativa(params: {
+  idadeSemanas: number
+  ultimoSono: RegistroSono | null
+  historicoSonos?: RegistroSono[]
+  agora: Date
+}): {
+  janelaCalibrada: JanelaVigiliaFaixa
+  calibracaoInfo: CalibracaoInfo
+} {
+  const { idadeSemanas, ultimoSono, historicoSonos, agora } = params
+  const baseline = obterJanelaVigilia(idadeSemanas)
+
+  let ideal = baseline.ideal
+  let sonoEstimado = baseline.sonoEstimadoCicloMin
+  let motivoAjuste = ''
+  let calibradoComHistorico = false
+  let qtdRegistros = 0
+
+  // 1. Média Pessoal da Mariana (se houver histórico de 2+ sonos nos últimos dias)
+  if (historicoSonos && historicoSonos.length >= 2) {
+    const sonosValidos = [...historicoSonos]
+      .filter((s) => s.inicio && s.fim)
+      .sort((a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime())
+
+    const janelasReais: number[] = []
+    const duracoesSonecas: number[] = []
+
+    for (let i = 0; i < sonosValidos.length - 1; i++) {
+      const atual = sonosValidos[i]
+      const proximo = sonosValidos[i + 1]
+      const durVigiliaMin = Math.round(
+        (new Date(proximo.inicio).getTime() - new Date(atual.fim!).getTime()) / 60_000
+      )
+      if (durVigiliaMin >= 25 && durVigiliaMin <= 190) {
+        janelasReais.push(durVigiliaMin)
+      }
+
+      const durSonoMin = Math.round(
+        (new Date(atual.fim!).getTime() - new Date(atual.inicio).getTime()) / 60_000
+      )
+      if (durSonoMin >= 20 && durSonoMin <= 180) {
+        duracoesSonecas.push(durSonoMin)
+      }
+    }
+
+    if (janelasReais.length >= 2) {
+      qtdRegistros = janelasReais.length
+      const mediaJanelas = Math.round(
+        janelasReais.reduce((acc, v) => acc + v, 0) / janelasReais.length
+      )
+
+      // Peso proporcional aos dados:
+      // 2 a 3 registros: 30% Mariana, 70% Tabela médica
+      // 4 a 6 registros: 50% Mariana, 50% Tabela médica
+      // 7+ registros: 70% Mariana, 30% Tabela médica
+      const pesoPessoal = janelasReais.length >= 7 ? 0.7 : janelasReais.length >= 4 ? 0.5 : 0.3
+      const blended = Math.round(ideal * (1 - pesoPessoal) + mediaJanelas * pesoPessoal)
+
+      // Limites de segurança pediátrica
+      ideal = Math.min(baseline.max, Math.max(baseline.min, blended))
+      calibradoComHistorico = true
+    }
+
+    if (duracoesSonecas.length >= 2) {
+      const mediaDur = Math.round(
+        duracoesSonecas.reduce((acc, v) => acc + v, 0) / duracoesSonecas.length
+      )
+      sonoEstimado = Math.min(120, Math.max(45, mediaDur))
+    }
+  }
+
+  // 2. Ajuste Pelo Período Circadiano do Dia
+  const hora = agora.getHours()
+  if (hora >= 6 && hora < 10) {
+    // Primeira janela da manhã: bebês cansam mais rápido após o despertar matinal
+    ideal = Math.max(baseline.min, Math.round(ideal * 0.9))
+    motivoAjuste = 'Janela matinal (~10% mais curta)'
+  } else if (hora >= 16 && hora < 20) {
+    // Fim da tarde: cansaço cumulativo diurno
+    ideal = Math.max(baseline.min, Math.round(ideal * 0.93))
+    motivoAjuste = 'Fim de tarde (preparação preventiva do sono)'
+  } else if (hora >= 20 || hora < 6) {
+    // Madrugada: rotina rápida
+    ideal = Math.min(ideal, Math.max(35, baseline.min))
+    motivoAjuste = 'Madrugada (retorno breve ao sono)'
+  }
+
+  // 3. Ajuste Pela Duração da Soneca Anterior
+  if (ultimoSono && ultimoSono.inicio && ultimoSono.fim) {
+    const duracaoUltimoMin = Math.round(
+      (new Date(ultimoSono.fim).getTime() - new Date(ultimoSono.inicio).getTime()) / 60_000
+    )
+
+    if (duracaoUltimoMin > 0 && duracaoUltimoMin <= 35) {
+      // Soneca curta: cansaço residual não aliviado, janela menor
+      ideal = Math.max(baseline.min - 5, ideal - 10)
+      motivoAjuste = `Soneca anterior foi rápida (${duracaoUltimoMin}m) · Mariana vai cansar mais cedo`
+    } else if (duracaoUltimoMin >= 95) {
+      // Soneca longa: corpo totalmente restaurado
+      ideal = Math.min(baseline.max, ideal + 8)
+      motivoAjuste = `Soneca anterior foi profunda (${Math.round(duracaoUltimoMin / 60)}h) · Bateria cheia`
+    }
+  }
+
+  const dif = ideal - baseline.ideal
+
+  return {
+    janelaCalibrada: {
+      min: baseline.min,
+      max: baseline.max,
+      ideal,
+      sonoEstimadoCicloMin: sonoEstimado,
+    },
+    calibracaoInfo: {
+      calibradoComHistorico,
+      qtdRegistros,
+      motivoAjuste: motivoAjuste || undefined,
+      diferencaMin: dif !== 0 ? dif : undefined,
+    },
+  }
+}
+
 export function calcularPrevisaoDinamica(params: {
   bebeAtivo: Bebe | null
   sonoAtual: RegistroSono | null
   ultimoSono: RegistroSono | null
+  historicoSonos?: RegistroSono[]
   horaAgora?: Date
 }): PrevisaoSonoDinamica {
   const agora = params.horaAgora ?? new Date()
@@ -110,7 +248,14 @@ export function calcularPrevisaoDinamica(params: {
     : 4.0
 
   const ehRecemNascido = idadeSemanas <= 10
-  const janela = obterJanelaVigilia(idadeSemanas)
+
+  // Calibração adaptativa com histórico real + biologia circadiana + última soneca
+  const { janelaCalibrada: janela, calibracaoInfo } = calibrarJanelaAdaptativa({
+    idadeSemanas,
+    ultimoSono: params.ultimoSono,
+    historicoSonos: params.historicoSonos,
+    agora,
+  })
 
   // 1. Momento em que acordou (ou começou a dormir)
   let horarioAcordou = agora
@@ -331,5 +476,6 @@ export function calcularPrevisaoDinamica(params: {
     dicaAcolhedora,
     ciclosProjetados,
     timelineAdaptada,
+    calibracaoInfo,
   }
 }
