@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import type { EventoTimeline } from '../types'
 import { lerConfig } from './useConfiguracoes'
 
@@ -214,7 +214,7 @@ async function mostrarNotificacao(titulo: string, body: string, tag: string) {
   const opcoes = {
     body,
     icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    badge: '/badge-72.png',
     tag,
     requireInteraction: false,
     silent: false,

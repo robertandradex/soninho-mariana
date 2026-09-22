@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { BebeProvider, useBebe } from './contexts/BebeContext'
@@ -13,31 +12,30 @@ import PerfilPage from './pages/PerfilPage'
 // Guard interno que decide qual tela mostrar baseado no estado de auth e onboarding
 function AppRouter() {
   const { session, loading } = useAuth()
-  const { bebes, carregandoBebe } = useBebe()
-  const [inicializado, setInicializado] = useState(false)
-  const [onboardingConcluido, setOnboardingConcluido] = useState(false)
+  const { bebes, carregandoBebe, recarregarBebe } = useBebe()
 
-  // Quando os dados iniciais carregam, marca como inicializado e decide onboarding
-  useEffect(() => {
-    if (!carregandoBebe && !loading) {
-      setInicializado(true)
-      setOnboardingConcluido(bebes.length > 0)
-    }
-  }, [bebes, carregandoBebe, loading])
-
-  // Só mostra SplashScreen na carga inicial fria do app (NUNCA durante o uso em background)
-  if (!inicializado && (loading || (session && carregandoBebe))) {
+  // 1. Enquanto a autenticação estiver carregando a sessão inicial: Splash
+  if (loading) {
     return <SplashScreen />
   }
 
+  // 2. Não autenticado: Tela de Login/Cadastro
   if (!session) {
     return <AuthPage />
   }
 
-  if (!onboardingConcluido) {
+  // 3. Autenticado mas ainda buscando dados do bebê sem cache: Splash
+  if (carregandoBebe && bebes.length === 0) {
+    return <SplashScreen />
+  }
+
+  // 4. Autenticado mas não possui nenhum bebê cadastrado: Onboarding
+  if (bebes.length === 0) {
     return (
       <OnboardingPage
-        onConcluido={() => setOnboardingConcluido(true)}
+        onConcluido={() => {
+          recarregarBebe()
+        }}
       />
     )
   }

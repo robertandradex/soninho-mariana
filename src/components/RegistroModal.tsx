@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
@@ -31,6 +31,12 @@ interface RegistroModalProps {
 export function parseDatetimeLocal(str: string): Date {
   if (!str) return new Date()
   const cleanStr = str.trim()
+  // Se for string ISO com Z ou offset UTC explícito
+  if (cleanStr.endsWith('Z') || /[+-]\d{2}(?::?\d{2})?$/.test(cleanStr)) {
+    const d = new Date(cleanStr)
+    return isNaN(d.getTime()) ? new Date() : d
+  }
+  // Se for string de input local: "YYYY-MM-DDTHH:mm" (sem fuso)
   const match = cleanStr.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/)
   if (match) {
     const [, ano, mes, dia, hora, min, seg] = match
@@ -47,14 +53,18 @@ export function parseDatetimeLocal(str: string): Date {
   return isNaN(d.getTime()) ? new Date() : d
 }
 
+// Formata um objeto Date para string no formato do input: "YYYY-MM-DDTHH:mm" no horário LOCAL do usuário
 export function toDatetimeLocal(d: Date): string {
   if (isNaN(d.getTime())) d = new Date()
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
 }
 
+// Converte uma string ISO (vinda do banco em UTC) para o formato do input no horário LOCAL do usuário
 export function toLocalDatetime(iso: string): string {
-  return toDatetimeLocal(parseDatetimeLocal(iso))
+  if (!iso) return ''
+  const d = new Date(iso)
+  return isNaN(d.getTime()) ? '' : toDatetimeLocal(d)
 }
 
 export default function RegistroModal({ config, onFechar, onSalvo }: RegistroModalProps) {
@@ -69,6 +79,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
   const [sonoInicio, setSonoInicio] = useState(toDatetimeLocal(new Date()))
   const [sonoFim, setSonoFim] = useState('')
   const [sonoTipo, setSonoTipo] = useState<'soneca' | 'noite'>('soneca')
+  const [sonoJaAcordou, setSonoJaAcordou] = useState(false)
 
   // --- contexto de sono estilo Napper ---
   const [sonoComo, setSonoComo] = useState<string>('berco')
@@ -98,8 +109,13 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
       if (config.categoria === 'alimentacao' && config.subTipo) {
         setTipoAlim(config.subTipo)
       }
-      if (config.categoria === 'sono' && config.subTipo) {
-        setSonoTipo(config.subTipo === 'noite' ? 'noite' : 'soneca')
+      if (config.categoria === 'sono') {
+        if (config.subTipo) {
+          setSonoTipo(config.subTipo === 'noite' ? 'noite' : 'soneca')
+        }
+        setSonoInicio(toDatetimeLocal(new Date()))
+        setSonoFim('')
+        setSonoJaAcordou(false)
       }
     }
 
@@ -112,6 +128,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
         const r = config.registro
         setSonoInicio(toLocalDatetime(r.inicio))
         setSonoFim(r.fim ? toLocalDatetime(r.fim) : '')
+        setSonoJaAcordou(Boolean(r.fim))
         setSonoTipo(r.tipo)
         setSonoComo(r.como || r.onde || 'berco')
         setSonoDificuldade(r.dificuldade || 'normal')
@@ -157,17 +174,53 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
 
     if (target === 'horario') setHorario(novoValor)
     if (target === 'inicio') setSonoInicio(novoValor)
-    if (target === 'fim') setSonoFim(novoValor)
+    if (target === 'fim') {
+      setSonoFim(novoValor)
+      setSonoJaAcordou(true)
+    }
   }
 
   const resetarAgora = (target: 'horario' | 'inicio' | 'fim' = 'horario') => {
     const agora = toDatetimeLocal(new Date())
     if (target === 'horario') setHorario(agora)
     if (target === 'inicio') setSonoInicio(agora)
-    if (target === 'fim') setSonoFim(agora)
+    if (target === 'fim') {
+      setSonoFim(agora)
+      setSonoJaAcordou(true)
+    }
   }
 
-  // Ação de Salvar / Registrar
+  // Atalho para definir horário de início retroativo
+  const aplicarInicioRetroativo = (minutosAtras: number) => {
+    const d = new Date()
+    d.setMinutes(d.getMinutes() - minutosAtras)
+    setSonoInicio(toDatetimeLocal(d))
+  }
+
+  // Atalho para duração rápida de sono (estilo mamada)
+  const aplicarDuracaoSono = (minutos: number) => {
+    const dInicio = parseDatetimeLocal(sonoInicio)
+    const dFim = new Date(dInicio.getTime() + minutos * 60_000)
+    setSonoFim(toDatetimeLocal(dFim))
+    setSonoJaAcordou(true)
+  }
+
+  // Duração calculada do sono para feedback visual
+  const duracaoSonoCalculada = useMemo(() => {
+    if (!sonoInicio || !sonoFim || !sonoJaAcordou) return null
+    const ini = parseDatetimeLocal(sonoInicio).getTime()
+    const fim = parseDatetimeLocal(sonoFim).getTime()
+    const diff = Math.round((fim - ini) / 60_000)
+    if (diff <= 0) return { diffMin: 0, str: 'Horário de término deve ser após o início' }
+    const h = Math.floor(diff / 60)
+    const m = diff % 60
+    return {
+      diffMin: diff,
+      str: h > 0 ? (m > 0 ? `${h}h ${m}m` : `${h}h`) : `${m}m`,
+    }
+  }, [sonoInicio, sonoFim, sonoJaAcordou])
+
+  // Ação de Salvar / Registrar com fallback de colunas para garantir persistência 100%
   const salvar = async () => {
     if (!bebeAtivo || !user) return
     setLoading(true)
@@ -191,11 +244,11 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
       if (config.modo === 'criar') {
         if (config.categoria === 'sono') {
           const inicioIso = parseDatetimeLocal(sonoInicio).toISOString()
-          const fimIso = sonoFim ? parseDatetimeLocal(sonoFim).toISOString() : null
+          const fimIso = sonoJaAcordou && sonoFim ? parseDatetimeLocal(sonoFim).toISOString() : null
 
           // Se tem fim preenchido, insere sono completo fechado
           if (fimIso) {
-            await supabase.from('sono').insert({
+            const payloadCompleto: Record<string, unknown> = {
               bebe_id: bebeAtivo.id,
               inicio: inicioIso,
               fim: fimIso,
@@ -207,7 +260,23 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
               humor: sonoHumor,
               observacao: observacao || null,
               registrado_por: user.id,
-            })
+            }
+            let { error } = await supabase.from('sono').insert(payloadCompleto)
+            if (error && (error.code === '42703' || error.message?.includes('column'))) {
+              const res = await supabase.from('sono').insert({
+                bebe_id: bebeAtivo.id,
+                inicio: inicioIso,
+                fim: fimIso,
+                tipo: sonoTipo,
+                onde: sonoComo,
+                registrado_por: user.id,
+              })
+              error = res.error
+            }
+            if (error) {
+              console.error('Erro ao inserir sono:', error)
+              throw error
+            }
           } else {
             // Abre novo sono em andamento usando o contexto
             await registrarDormiu({
@@ -234,49 +303,79 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
             payload.volume_ml = volumeMl ? Number(volumeMl) : null
             payload.origem = origemMamadeira
           }
-          await supabase.from('amamentacao').insert(payload)
+          const { error } = await supabase.from('amamentacao').insert(payload)
+          if (error) throw error
         }
 
         if (config.categoria === 'fralda') {
-          await supabase.from('fraldas').insert({
+          const { error } = await supabase.from('fraldas').insert({
             bebe_id: bebeAtivo.id,
             tipo: tipoFralda,
             horario: parseDatetimeLocal(horario).toISOString(),
             observacao: observacao || null,
             registrado_por: user.id,
           })
+          if (error) throw error
         }
 
         if (config.categoria === 'ordenha') {
-          await supabase.from('ordenha').insert({
+          const payload: Record<string, unknown> = {
             bebe_id: bebeAtivo.id,
             volume_ml: ordVolume ? Number(ordVolume) : null,
             lado: ordLado,
-            duracao_min: ordDuracao ? Number(ordDuracao) : null,
             horario: parseDatetimeLocal(horario).toISOString(),
-            observacao: observacao || null,
             registrado_por: user.id,
+          }
+          let { error } = await supabase.from('ordenha').insert({
+            ...payload,
+            duracao_min: ordDuracao ? Number(ordDuracao) : null,
+            observacao: observacao || null,
           })
+          if (error && (error.code === '42703' || error.message?.includes('column'))) {
+            const res = await supabase.from('ordenha').insert(payload)
+            error = res.error
+          }
+          if (error) throw error
         }
       }
 
       // 3. MODO EDITAR
       if (config.modo === 'editar') {
         if (config.categoria === 'sono') {
-          await supabase
+          const fimIso = sonoJaAcordou && sonoFim ? parseDatetimeLocal(sonoFim).toISOString() : null
+          const payloadCompleto: Record<string, unknown> = {
+            inicio: parseDatetimeLocal(sonoInicio).toISOString(),
+            fim: fimIso,
+            tipo: sonoTipo,
+            onde: sonoComo,
+            como: sonoComo,
+            dificuldade: sonoDificuldade,
+            como_acordou: sonoComoAcordou,
+            humor: sonoHumor,
+            observacao: observacao || null,
+          }
+
+          let { error } = await supabase
             .from('sono')
-            .update({
-              inicio: parseDatetimeLocal(sonoInicio).toISOString(),
-              fim: sonoFim ? parseDatetimeLocal(sonoFim).toISOString() : null,
-              tipo: sonoTipo,
-              onde: sonoComo,
-              como: sonoComo,
-              dificuldade: sonoDificuldade,
-              como_acordou: sonoComoAcordou,
-              humor: sonoHumor,
-              observacao: observacao || null,
-            })
+            .update(payloadCompleto)
             .eq('id', config.registro.id)
+
+          if (error && (error.code === '42703' || error.message?.includes('column'))) {
+            const res = await supabase
+              .from('sono')
+              .update({
+                inicio: parseDatetimeLocal(sonoInicio).toISOString(),
+                fim: fimIso,
+                tipo: sonoTipo,
+                onde: sonoComo,
+              })
+              .eq('id', config.registro.id)
+            error = res.error
+          }
+          if (error) {
+            console.error('Erro ao atualizar sono:', error)
+            throw error
+          }
         }
 
         if (config.categoria === 'amamentacao') {
@@ -295,11 +394,12 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
             payload.lado = null
             payload.duracao_min = null
           }
-          await supabase.from('amamentacao').update(payload).eq('id', config.registro.id)
+          const { error } = await supabase.from('amamentacao').update(payload).eq('id', config.registro.id)
+          if (error) throw error
         }
 
         if (config.categoria === 'fralda') {
-          await supabase
+          const { error } = await supabase
             .from('fraldas')
             .update({
               tipo: tipoFralda,
@@ -307,10 +407,11 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
               observacao: observacao || null,
             })
             .eq('id', config.registro.id)
+          if (error) throw error
         }
 
         if (config.categoria === 'ordenha') {
-          await supabase
+          let { error } = await supabase
             .from('ordenha')
             .update({
               volume_ml: ordVolume ? Number(ordVolume) : null,
@@ -320,14 +421,27 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
               observacao: observacao || null,
             })
             .eq('id', config.registro.id)
+
+          if (error && (error.code === '42703' || error.message?.includes('column'))) {
+            const res = await supabase
+              .from('ordenha')
+              .update({
+                volume_ml: ordVolume ? Number(ordVolume) : null,
+                lado: ordLado,
+                horario: parseDatetimeLocal(horario).toISOString(),
+              })
+              .eq('id', config.registro.id)
+            error = res.error
+          }
+          if (error) throw error
         }
       }
 
       setSucesso('Registro salvo!')
       setTimeout(onSalvo, 800)
-    } catch (err) {
-      console.error(err)
-      alert('Erro ao salvar. Verifique sua conexão.')
+    } catch (err: any) {
+      console.error('Falha ao salvar:', err)
+      alert(`Erro ao salvar: ${err?.message || 'Verifique sua conexão.'}`)
     } finally {
       setLoading(false)
     }
@@ -344,10 +458,12 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
           : config.categoria === 'fralda'
           ? 'fraldas'
           : config.categoria
-      await supabase.from(tabela).delete().eq('id', config.registro.id)
+      const { error } = await supabase.from(tabela).delete().eq('id', config.registro.id)
+      if (error) throw error
       onSalvo()
-    } catch (err) {
-      console.error(err)
+    } catch (err: any) {
+      console.error('Falha ao excluir:', err)
+      alert(`Erro ao excluir: ${err?.message || 'Tente novamente.'}`)
     } finally {
       setLoading(false)
     }
@@ -529,9 +645,64 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                     </button>
                   </div>
 
-                  {/* Horário de Início com Nudge Bar */}
+                  {/* Estado do Sono: Ainda dormindo vs Já acordou */}
                   <div className="napper-section-block">
-                    <label className="modal-label">Hora de dormir</label>
+                    <label className="modal-label">Situação atual da Mariana</label>
+                    <div className="napper-chips-grid-2">
+                      <button
+                        type="button"
+                        className={`napper-chip-card ${!sonoJaAcordou ? 'napper-chip-ativo' : ''}`}
+                        onClick={() => {
+                          setSonoJaAcordou(false)
+                          setSonoFim('')
+                        }}
+                      >
+                        <span className="napper-chip-emoji">😴</span>
+                        <span className="napper-chip-text">Ainda está dormindo</span>
+                      </button>
+                      <button
+                        type="button"
+                        className={`napper-chip-card ${sonoJaAcordou ? 'napper-chip-ativo' : ''}`}
+                        onClick={() => {
+                          setSonoJaAcordou(true)
+                          if (!sonoFim) aplicarDuracaoSono(45)
+                        }}
+                      >
+                        <span className="napper-chip-emoji">☀️</span>
+                        <span className="napper-chip-text">Já acordou</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Horário de Início com Presets Retroativos e Nudge Bar */}
+                  <div className="napper-section-block">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                      <label className="modal-label">Hora que dormiu</label>
+                      <span style={{ fontSize: '0.75rem', color: 'var(--cor-texto-sub)' }}>
+                        Quando começou?
+                      </span>
+                    </div>
+
+                    {/* Presets rápidos para quando esqueceu de marcar */}
+                    <div className="napper-quick-num-row" style={{ marginBottom: '0.5rem' }}>
+                      {[
+                        { label: 'Agora', min: 0 },
+                        { label: '-15m', min: 15 },
+                        { label: '-30m', min: 30 },
+                        { label: '-1h', min: 60 },
+                        { label: '-2h', min: 120 },
+                      ].map((item) => (
+                        <button
+                          key={item.label}
+                          type="button"
+                          className="napper-quick-num-btn"
+                          onClick={() => aplicarInicioRetroativo(item.min)}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+
                     <div className="napper-nudge-bar">
                       <button type="button" onClick={() => ajustarMinutos(-5, 'inicio')}>-5m</button>
                       <button type="button" onClick={() => ajustarMinutos(-1, 'inicio')}>-1m</button>
@@ -539,6 +710,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                       <button type="button" onClick={() => ajustarMinutos(+1, 'inicio')}>+1m</button>
                       <button type="button" onClick={() => ajustarMinutos(+5, 'inicio')}>+5m</button>
                     </div>
+
                     <input
                       type="datetime-local"
                       value={sonoInicio}
@@ -547,10 +719,40 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                     />
                   </div>
 
-                  {/* Horário de Fim (Opcional se já acordou) */}
-                  <div className="napper-section-block">
-                    <label className="modal-label">Hora que acordou (deixe vazio se ainda estiver dormindo)</label>
-                    {sonoFim && (
+                  {/* Seção de Término / Duração (quando já acordou) */}
+                  {sonoJaAcordou && (
+                    <div className="napper-section-block">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <label className="modal-label">Duração estimada (igual mamada)</label>
+                        {duracaoSonoCalculada && (
+                          <span style={{ fontSize: '0.78rem', color: 'var(--cor-primaria)', fontWeight: 600 }}>
+                            {duracaoSonoCalculada.str}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Chips de Duração Rápida */}
+                      <div className="napper-quick-num-row" style={{ marginBottom: '0.6rem' }}>
+                        {[
+                          { m: 30, label: '30m' },
+                          { m: 45, label: '45m' },
+                          { m: 60, label: '1h' },
+                          { m: 90, label: '1h30' },
+                          { m: 120, label: '2h' },
+                          { m: 180, label: '3h' },
+                        ].map((d) => (
+                          <button
+                            key={d.label}
+                            type="button"
+                            className={`napper-quick-num-btn ${duracaoSonoCalculada?.diffMin === d.m ? 'active' : ''}`}
+                            onClick={() => aplicarDuracaoSono(d.m)}
+                          >
+                            {d.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      <label className="modal-label" style={{ marginTop: '0.5rem' }}>Hora exata que acordou</label>
                       <div className="napper-nudge-bar">
                         <button type="button" onClick={() => ajustarMinutos(-5, 'fim')}>-5m</button>
                         <button type="button" onClick={() => ajustarMinutos(-1, 'fim')}>-1m</button>
@@ -558,27 +760,18 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                         <button type="button" onClick={() => ajustarMinutos(+1, 'fim')}>+1m</button>
                         <button type="button" onClick={() => ajustarMinutos(+5, 'fim')}>+5m</button>
                       </div>
-                    )}
-                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+
                       <input
                         type="datetime-local"
                         value={sonoFim}
-                        onChange={(e) => setSonoFim(e.target.value)}
-                        placeholder="Em andamento..."
+                        onChange={(e) => {
+                          setSonoFim(e.target.value)
+                          setSonoJaAcordou(true)
+                        }}
                         className="ob-input ob-input-time-edit"
                       />
-                      {sonoFim && (
-                        <button
-                          type="button"
-                          className="napper-btn-limpar"
-                          onClick={() => setSonoFim('')}
-                          title="Limpar fim (manter sono aberto)"
-                        >
-                          Limpar
-                        </button>
-                      )}
                     </div>
-                  </div>
+                  )}
 
                   {/* Seção Iniciar: Dificuldade */}
                   <div className="napper-section-block">

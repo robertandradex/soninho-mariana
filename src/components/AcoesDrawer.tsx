@@ -56,7 +56,7 @@ export default function AcoesDrawer({
     {
       id: 'soneca',
       titulo: 'Soneca',
-      subtitulo: 'Registrar sono do dia',
+      subtitulo: 'Horário, duração ou agora',
       icone: '⛅',
       bg: 'rgba(167, 139, 250, 0.14)',
       corBorda: 'rgba(167, 139, 250, 0.4)',
@@ -65,7 +65,7 @@ export default function AcoesDrawer({
     {
       id: 'noite',
       titulo: 'Hora de dormir',
-      subtitulo: 'Sono noturno',
+      subtitulo: 'Sono noturno completo',
       icone: '🌅',
       bg: 'rgba(249, 115, 22, 0.12)',
       corBorda: 'rgba(249, 115, 22, 0.35)',

@@ -21,20 +21,25 @@ export default function BottomNav() {
   const [lembreteModalAberto, setLembreteModalAberto] = useState(false)
   const [documentoModalAberto, setDocumentoModalAberto] = useState(false)
 
-  // Ouve eventos de abertura de ação vindos de qualquer parte do app
   useEffect(() => {
     const handler = (e: Event) => {
       const custom = e as CustomEvent<{ acao: string }>
       const id = custom.detail?.acao
       if (id === 'abrir-drawer') {
         setDrawerAberto(true)
+      } else if (id === 'sono-ajustar') {
+        if (sonoAtual) {
+          setModalConfig({ modo: 'editar', categoria: 'sono', registro: sonoAtual })
+        } else {
+          setModalConfig({ modo: 'criar', categoria: 'sono', subTipo: 'soneca' })
+        }
       } else if (id) {
         handleAcaoNapper(id as AcaoNapper)
       }
     }
     window.addEventListener('mariana-abrir-acao', handler)
     return () => window.removeEventListener('mariana-abrir-acao', handler)
-  }, [])
+  }, [sonoAtual])
 
   const dormindo = sonoAtual !== null
 

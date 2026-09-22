@@ -21,47 +21,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
-    // Carrega sessão inicial
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session)
-      setUser(session?.user ?? null)
+    let ativo = true
+
+    // Carrega sessão inicial e perfil
+    supabase.auth.getSession().then(async ({ data: { session: sessaoInicial } }) => {
+      if (!ativo) return
+      setSession(sessaoInicial)
+      const u = sessaoInicial?.user ?? null
+      setUser(u)
+
+      if (u) {
+        try {
+          const { data } = await supabase
+            .from('usuarios')
+            .select('*')
+            .eq('id', u.id)
+            .maybeSingle()
+          if (ativo && data) setPerfil(data)
+        } catch (err) {
+          console.error('Erro ao carregar perfil inicial:', err)
+        }
+      }
+
+      if (ativo) setLoading(false)
     })
 
     // Escuta mudanças de auth em tempo real
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session)
-      setUser((prev) => {
-        if (prev && session?.user && prev.id === session.user.id) {
-          return prev
-        }
-        return session?.user ?? null
-      })
-      if (!session) {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(async (_event, sessionAtual) => {
+      if (!ativo) return
+      setSession(sessionAtual)
+      const u = sessionAtual?.user ?? null
+      setUser(u)
+
+      if (!sessionAtual) {
         setPerfil(null)
         setLoading(false)
+      } else if (u) {
+        try {
+          const { data } = await supabase
+            .from('usuarios')
+            .select('*')
+            .eq('id', u.id)
+            .maybeSingle()
+          if (ativo && data) setPerfil(data)
+        } catch {
+          /* silencioso */
+        }
       }
     })
 
-    return () => subscription.unsubscribe()
-  }, [])
-
-  // Quando o user mudar, carrega o perfil da tabela usuarios
-  useEffect(() => {
-    if (!user) {
-      setLoading(false)
-      return
+    return () => {
+      ativo = false
+      subscription.unsubscribe()
     }
-
-    supabase
-      .from('usuarios')
-      .select('*')
-      .eq('id', user.id)
-      .single()
-      .then(({ data }) => {
-        setPerfil(data)
-        setLoading(false)
-      })
-  }, [user])
+  }, [])
 
   const signOut = async () => {
     await supabase.auth.signOut()

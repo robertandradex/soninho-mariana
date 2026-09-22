@@ -52,7 +52,7 @@ function formatHora(iso: string) {
 
 
 export default function HistoricoPage() {
-  const { bebeAtivo } = useBebe()
+  const { bebeAtivo, recarregarBebe } = useBebe()
   const { obterInfoAutor } = useCuidadores()
 
   const [abaAtiva, setAbaAtiva] = useState<AbaNapper>('registros')
@@ -935,6 +935,7 @@ export default function HistoricoPage() {
           onSalvo={() => {
             setModalConfig(null)
             buscarDados()
+            recarregarBebe()
           }}
         />
       )}

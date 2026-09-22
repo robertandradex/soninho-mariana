@@ -28,10 +28,25 @@ interface BebeContextType {
 const BebeContext = createContext<BebeContextType | null>(null)
 
 export function BebeProvider({ children }: { children: ReactNode }) {
-  const { user } = useAuth()
+  const { user, loading: authLoading } = useAuth()
 
-  const [bebes, setBebes] = useState<Bebe[]>([])
-  const [bebeAtivo, setBebeAtivo] = useState<Bebe | null>(null)
+  // Inicializa a partir do cache local se disponível para renderização instantânea
+  const [bebes, setBebes] = useState<Bebe[]>(() => {
+    try {
+      const saved = localStorage.getItem('mariana_cache_bebes')
+      return saved ? JSON.parse(saved) : []
+    } catch {
+      return []
+    }
+  })
+  const [bebeAtivo, setBebeAtivo] = useState<Bebe | null>(() => {
+    try {
+      const saved = localStorage.getItem('mariana_cache_bebe_ativo')
+      return saved ? JSON.parse(saved) : null
+    } catch {
+      return null
+    }
+  })
   const [sonoAtual, setSonoAtual] = useState<RegistroSono | null>(null)
   const [ultimoSono, setUltimoSono] = useState<RegistroSono | null>(null)
   const [previsaoVersion, setPrevisaoVersion] = useState(0)
@@ -42,16 +57,37 @@ export function BebeProvider({ children }: { children: ReactNode }) {
   const carregarBebes = useCallback(async () => {
     if (!user) return
 
-    const { data } = await supabase
-      .from('usuario_bebe')
-      .select('bebe_id, bebes(*)')
-      .eq('usuario_id', user.id)
+    try {
+      const { data, error } = await supabase
+        .from('usuario_bebe')
+        .select('bebe_id, bebes(*)')
+        .eq('usuario_id', user.id)
 
-    if (data && data.length > 0) {
-      // @ts-expect-error: join retorna objeto aninhado
-      const lista: Bebe[] = data.map((r) => r.bebes)
-      setBebes(lista)
-      setBebeAtivo((prev) => prev ?? lista[0]) // mantém seleção atual ou pega o primeiro
+      if (error) {
+        console.error('Erro ao carregar bebês:', error)
+        return
+      }
+
+      if (data && data.length > 0) {
+        // @ts-expect-error: join retorna objeto aninhado
+        const lista: Bebe[] = data.map((r) => r.bebes).filter(Boolean)
+        setBebes(lista)
+        setBebeAtivo((prev) => {
+          const ativo = prev ? (lista.find((b) => b.id === prev.id) ?? lista[0]) : lista[0]
+          try {
+            localStorage.setItem('mariana_cache_bebe_ativo', JSON.stringify(ativo))
+            localStorage.setItem('mariana_cache_bebes', JSON.stringify(lista))
+          } catch {
+            /* ignore */
+          }
+          return ativo
+        })
+      } else {
+        setBebes([])
+        setBebeAtivo(null)
+      }
+    } catch (err) {
+      console.error('Falha na consulta de bebês:', err)
     }
   }, [user])
 
@@ -99,20 +135,25 @@ export function BebeProvider({ children }: { children: ReactNode }) {
 
   // Carrega ao montar e quando o user muda
   useEffect(() => {
+    if (authLoading) return
+
     if (!user) {
       setBebes([])
       setBebeAtivo(null)
       setSonoAtual(null)
       setCarregandoBebe(false)
+      try {
+        localStorage.removeItem('mariana_cache_bebes')
+        localStorage.removeItem('mariana_cache_bebe_ativo')
+      } catch {
+        /* ignore */
+      }
       return
     }
-    // Só ativa carregandoBebe se ainda não tiver nenhum bebê na memória (evita flash)
-    setBebes((prev) => {
-      if (prev.length === 0) setCarregandoBebe(true)
-      return prev
-    })
+
+    setCarregandoBebe(true)
     carregarBebes().finally(() => setCarregandoBebe(false))
-  }, [user?.id, carregarBebes])
+  }, [user?.id, authLoading, carregarBebes])
 
   // Quando o bebê ativo muda, carrega o sono atual dele
   useEffect(() => {
@@ -218,13 +259,30 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       inicio: agora,
       fim: null,
       tipo: tipoDefinido,
+      onde: opcoes?.como,
       registrado_por: user.id,
     }
     if (opcoes?.como) payload.como = opcoes.como
     if (opcoes?.dificuldade) payload.dificuldade = opcoes.dificuldade
     if (opcoes?.observacao) payload.observacao = opcoes.observacao
 
-    await supabase.from('sono').insert(payload)
+    let { error } = await supabase.from('sono').insert(payload)
+    if (error && (error.code === '42703' || error.message?.includes('column'))) {
+      // Fallback sem colunas estendidas caso a migration não tenha sido rodada no Supabase
+      const res = await supabase.from('sono').insert({
+        bebe_id: bebeAtivo.id,
+        inicio: agora,
+        fim: null,
+        tipo: tipoDefinido,
+        onde: opcoes?.como,
+        registrado_por: user.id,
+      })
+      error = res.error
+    }
+    if (error) {
+      console.error('Erro ao registrar dormiu:', error)
+      throw error
+    }
 
     // Recarrega para atualizar sonoAtual
     await carregarSonoAtual(bebeAtivo.id)
@@ -247,11 +305,24 @@ export function BebeProvider({ children }: { children: ReactNode }) {
     if (opcoes?.observacao) updatePayload.observacao = opcoes.observacao
 
     // 1. Fecha com segurança TODOS os registros abertos deste bebê no banco
-    await supabase
+    let { error } = await supabase
       .from('sono')
       .update(updatePayload)
       .eq('bebe_id', bebeAtivo.id)
       .is('fim', null)
+
+    if (error && (error.code === '42703' || error.message?.includes('column'))) {
+      const res = await supabase
+        .from('sono')
+        .update({ fim: agora })
+        .eq('bebe_id', bebeAtivo.id)
+        .is('fim', null)
+      error = res.error
+    }
+    if (error) {
+      console.error('Erro ao registrar acordou:', error)
+      throw error
+    }
 
     // Atualiza estado local imediatamente
     setSonoAtual(null)

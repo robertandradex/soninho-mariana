@@ -1,7 +1,7 @@
 import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useBebe } from '../contexts/BebeContext'
-import { Moon, Sun } from 'lucide-react'
+import { Moon, Sun, Clock } from 'lucide-react'
 
 export default function SleepButton() {
   const { sonoAtual, registrarDormiu, registrarAcordou, bebeAtivo } = useBebe()
@@ -85,6 +85,33 @@ export default function SleepButton() {
           ? `Dormindo desde ${new Date(sonoAtual!.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
           : 'Acordada agora'}
       </p>
+
+      {/* Atalho para registrar retroativo ou ajustar horário caso tenha esquecido */}
+      <button
+        type="button"
+        className="sleep-button-manual-link"
+        onClick={() => {
+          if (dormindo && sonoAtual) {
+            window.dispatchEvent(
+              new CustomEvent('mariana-abrir-acao', {
+                detail: { acao: 'sono-ajustar' },
+              })
+            )
+          } else {
+            window.dispatchEvent(
+              new CustomEvent('mariana-abrir-acao', {
+                detail: { acao: 'soneca' },
+              })
+            )
+          }
+        }}
+        title="Definir horário de início ou término manualmente"
+      >
+        <Clock size={13} style={{ marginRight: '5px', verticalAlign: '-1px' }} />
+        {dormindo
+          ? 'Ajustar horário deste sono'
+          : 'Esqueceu de marcar? Registrar horário passado'}
+      </button>
 
       {/* Toast de feedback */}
       <AnimatePresence>

@@ -8,10 +8,10 @@ interface AcoesMaisAcessadasProps {
 }
 
 const PADRAO_INICIAL: InfoAcao[] = [
-  TODAS_ACOES.fralda,
+  TODAS_ACOES.soneca,
   TODAS_ACOES.amamentacao,
   TODAS_ACOES.mamadeira,
-  TODAS_ACOES.crescimento,
+  TODAS_ACOES.fralda,
 ].filter(Boolean)
 
 export default function AcoesMaisAcessadas({ onAbrirTodas }: AcoesMaisAcessadasProps) {

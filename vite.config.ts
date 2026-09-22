@@ -13,7 +13,7 @@ export default defineConfig({
       injectRegister: 'auto',
       registerType: 'autoUpdate',
 
-      includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png'],
+      includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'badge-72.png', 'badge-96.png', 'badge.png'],
 
       manifest: {
         name: 'Soninho da Mariana',
