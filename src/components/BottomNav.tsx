@@ -8,6 +8,7 @@ import RegistroModal from './RegistroModal'
 import MedidaModal from './MedidaModal'
 import LembreteModal from './LembreteModal'
 import DocumentoModal from './DocumentoModal'
+import ConsultaModal from './ConsultaModal'
 import { AnimatePresence } from 'framer-motion'
 import type { TipoModal } from './RegistroModal'
 import { useBebe } from '../contexts/BebeContext'
@@ -20,6 +21,7 @@ export default function BottomNav() {
   const [medidaModalAberto, setMedidaModalAberto] = useState(false)
   const [lembreteModalAberto, setLembreteModalAberto] = useState(false)
   const [documentoModalAberto, setDocumentoModalAberto] = useState(false)
+  const [consultaModalAberto, setConsultaModalAberto] = useState(false)
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -94,6 +96,10 @@ export default function BottomNav() {
 
       case 'crescimento':
         setMedidaModalAberto(true)
+        break
+
+      case 'consulta':
+        setConsultaModalAberto(true)
         break
 
       case 'lembrete':
@@ -252,6 +258,19 @@ export default function BottomNav() {
             onSalvo={() => {
               setDocumentoModalAberto(false)
               navigate('/familia', { state: { aba: 'documentos' } })
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Modal de Consulta Médica */}
+      <AnimatePresence>
+        {consultaModalAberto && (
+          <ConsultaModal
+            onFechar={() => setConsultaModalAberto(false)}
+            onSalvo={() => {
+              setConsultaModalAberto(false)
+              recarregarBebe()
             }}
           />
         )}

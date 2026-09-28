@@ -15,6 +15,7 @@ export type AcaoNapper =
   | 'temperatura'
   | 'medicamento'
   | 'crescimento'
+  | 'consulta'
   | 'lembrete'
   | 'documento'
 
@@ -151,6 +152,15 @@ export default function AcoesDrawer({
       bg: 'rgba(236, 72, 153, 0.12)',
       corBorda: 'rgba(236, 72, 153, 0.35)',
       corTexto: '#f472b6',
+    },
+    {
+      id: 'consulta',
+      titulo: 'Consulta Médica',
+      subtitulo: 'Rotina ou emergência',
+      icone: '🩺',
+      bg: 'rgba(56, 189, 248, 0.12)',
+      corBorda: 'rgba(56, 189, 248, 0.35)',
+      corTexto: '#38bdf8',
     },
     {
       id: 'lembrete',

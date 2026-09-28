@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { X, Scale, Ruler, Calendar, Check, Save } from 'lucide-react'
+import { X, Scale, Ruler, Calendar, Check, Save, Trash2 } from 'lucide-react'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
-import { salvarMedida } from '../lib/medidasService'
+import { salvarMedida, excluirMedida } from '../lib/medidasService'
 import type { RegistroMedida } from '../lib/medidasService'
 
 interface MedidaModalProps {
@@ -22,22 +22,23 @@ export default function MedidaModal({ onFechar, onSalvo, medidaEdicao }: MedidaM
   })
 
   const [pesoStr, setPesoStr] = useState(() => {
-    if (medidaEdicao?.peso_kg) return String(medidaEdicao.peso_kg)
+    if (medidaEdicao?.peso_kg != null) return String(medidaEdicao.peso_kg)
     return ''
   })
 
   const [alturaStr, setAlturaStr] = useState(() => {
-    if (medidaEdicao?.altura_cm) return String(medidaEdicao.altura_cm)
+    if (medidaEdicao?.altura_cm != null) return String(medidaEdicao.altura_cm)
     return ''
   })
 
   const [perimetroStr, setPerimetroStr] = useState(() => {
-    if (medidaEdicao?.perimetro_cefalico_cm) return String(medidaEdicao.perimetro_cefalico_cm)
+    if (medidaEdicao?.perimetro_cefalico_cm != null) return String(medidaEdicao.perimetro_cefalico_cm)
     return ''
   })
 
   const [observacao, setObservacao] = useState(() => medidaEdicao?.observacao || '')
   const [salvando, setSalvando] = useState(false)
+  const [excluindo, setExcluindo] = useState(false)
   const [sucesso, setSucesso] = useState(false)
 
   const handleSalvar = async () => {
@@ -79,6 +80,23 @@ export default function MedidaModal({ onFechar, onSalvo, medidaEdicao }: MedidaM
     }
   }
 
+  const handleExcluir = async () => {
+    if (!bebeAtivo || !medidaEdicao) return
+    if (window.confirm('Tem certeza que deseja excluir este registro de medição?')) {
+      setExcluindo(true)
+      try {
+        await excluirMedida(medidaEdicao.id, bebeAtivo.id)
+        onSalvo()
+        onFechar()
+      } catch (err) {
+        console.error('Erro ao excluir medida:', err)
+        alert('Erro ao excluir medida.')
+      } finally {
+        setExcluindo(false)
+      }
+    }
+  }
+
   return (
     <div className="napper-drawer-root">
       <motion.div
@@ -101,10 +119,10 @@ export default function MedidaModal({ onFechar, onSalvo, medidaEdicao }: MedidaM
         <div className="napper-drawer-header">
           <div>
             <h3 className="napper-drawer-title">
-              {medidaEdicao ? 'Editar Medida' : 'Registrar Peso & Altura'}
+              {medidaEdicao ? 'Editar Medição' : 'Registrar Peso & Altura'}
             </h3>
             <p className="napper-drawer-subtitle">
-              Acompanhamento oficial na Curva SBP/OMS
+              {medidaEdicao ? 'Atualize ou corrija este registro de crescimento' : 'Acompanhamento oficial na Curva SBP/OMS'}
             </p>
           </div>
           <button className="napper-drawer-close" onClick={onFechar} aria-label="Fechar">
@@ -191,25 +209,48 @@ export default function MedidaModal({ onFechar, onSalvo, medidaEdicao }: MedidaM
             />
           </div>
 
-          {/* Botão Salvar */}
-          <button
-            className="btn-primary"
-            onClick={handleSalvar}
-            disabled={salvando || sucesso}
-            style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-          >
-            {sucesso ? (
-              <>
-                <Check size={18} /> Salvo com sucesso!
-              </>
-            ) : salvando ? (
-              'Salvando...'
-            ) : (
-              <>
-                <Save size={18} /> Salvar Medição
-              </>
+          {/* Botões Salvar e Excluir */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '0.5rem' }}>
+            <button
+              className="btn-primary"
+              onClick={handleSalvar}
+              disabled={salvando || sucesso || excluindo}
+              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
+            >
+              {sucesso ? (
+                <>
+                  <Check size={18} /> Salvo com sucesso!
+                </>
+              ) : salvando ? (
+                'Salvando...'
+              ) : (
+                <>
+                  <Save size={18} /> {medidaEdicao ? 'Atualizar Medição' : 'Salvar Medição'}
+                </>
+              )}
+            </button>
+
+            {medidaEdicao && (
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={handleExcluir}
+                disabled={salvando || excluindo}
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.45rem',
+                  color: '#f87171',
+                  borderColor: 'rgba(239, 68, 68, 0.25)',
+                  background: 'rgba(239, 68, 68, 0.08)',
+                }}
+              >
+                <Trash2 size={16} />
+                <span>{excluindo ? 'Excluindo...' : 'Excluir esta medição'}</span>
+              </button>
             )}
-          </button>
+          </div>
         </div>
 
         <div style={{ height: 'calc(env(safe-area-inset-bottom, 1rem) + 1rem)' }} />

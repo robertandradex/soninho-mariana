@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Scale, Ruler, Plus, CheckCircle2, ChevronRight, Trash2 } from 'lucide-react'
+import { Scale, Ruler, Plus, CheckCircle2, ChevronRight, Trash2, Pencil } from 'lucide-react'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
@@ -382,7 +382,12 @@ export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimento
                   <div
                     key={m.id}
                     className="curva-medida-item"
-                    onClick={() => setMedidaSelecionada(m)}
+                    onClick={() => {
+                      setMedidaSelecionada(m)
+                      setMedidaParaEditar(m)
+                      setModalAberto(true)
+                    }}
+                    title="Clique para editar este registro"
                   >
                     <div className="medida-item-left">
                       <div className="medida-item-data-box">
@@ -409,6 +414,18 @@ export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimento
                     </div>
 
                     <div className="medida-item-acoes">
+                      <button
+                        className="btn-edit-medida"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          setMedidaParaEditar(m)
+                          setModalAberto(true)
+                        }}
+                        title="Editar esta medição"
+                      >
+                        <Pencil size={13} />
+                        <span>Editar</span>
+                      </button>
                       <button
                         className="btn-trash-medida"
                         onClick={(e) => handleExcluir(m.id, e)}

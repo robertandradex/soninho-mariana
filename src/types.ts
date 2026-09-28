@@ -106,6 +106,30 @@ export interface DocumentoBebe {
   atualizado_em?: string
 }
 
+export type TipoConsulta = 'periodica' | 'emergencia' | 'especialista' | 'retorno'
+
+export interface RegistroConsulta {
+  id: string
+  bebe_id: string
+  tipo: TipoConsulta // 'periodica' | 'emergencia' | 'especialista' | 'retorno'
+  titulo: string
+  data_hora: string // ISO string
+  medico_clinica?: string | null
+  motivo?: string | null
+  diagnostico?: string | null
+  observacoes?: string | null
+  peso_kg?: number | null
+  altura_cm?: number | null
+  perimetro_cefalico_cm?: number | null
+  documento_id?: string | null
+  documento_url?: string | null
+  documento_nome?: string | null
+  documento_tipo?: string | null
+  registrado_por?: string | null
+  criado_em?: string
+  atualizado_em?: string
+}
+
 
 export type EventoTimeline =
   | { evento: 'acordou'; hora: string }

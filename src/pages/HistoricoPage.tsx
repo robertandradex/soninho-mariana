@@ -1,6 +1,5 @@
-
 import { useEffect, useState, useCallback, useMemo } from 'react'
-import { motion } from 'framer-motion'
+import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
@@ -8,8 +7,13 @@ import type { RegistroSono, RegistroAmamentacao, RegistroFralda, RegistroOrdenha
 import BottomNav from '../components/BottomNav'
 import CurvaCrescimento from '../components/CurvaCrescimento'
 import RegistroModal from '../components/RegistroModal'
+import MedidaModal from '../components/MedidaModal'
+import ConsultaModal from '../components/ConsultaModal'
+import DocumentoViewerModal from '../components/DocumentoViewerModal'
+import { buscarMedidas, type RegistroMedida } from '../lib/medidasService'
+import { buscarConsultas, excluirConsulta, TIPOS_CONSULTA_CONFIG, type RegistroConsulta, type TipoConsulta } from '../lib/consultasService'
 import type { TipoModal } from '../components/RegistroModal'
-import { Pencil, RefreshCw, Clock, User } from 'lucide-react'
+import { Pencil, RefreshCw, Clock, User, Plus, Paperclip, Stethoscope, Trash2, Eye, FileText } from 'lucide-react'
 import { useCuidadores } from '../hooks/useCuidadores'
 
 
@@ -18,19 +22,21 @@ function toLocalDateKey(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }
 type AbaNapper =
-  | 'resumo'
+  | 'registros'
+  | 'consultas'
   | 'crescimento'
+  | 'resumo'
   | 'sonecas'
   | 'vigilia'
   | 'noite'
   | 'alimentacao'
   | 'fraldas'
-  | 'registros'
 
 const ABAS: { id: AbaNapper; label: string; icon: string }[] = [
   { id: 'registros', label: 'Histórico', icon: '📜' },
-  { id: 'resumo', label: 'Resumo', icon: '📊' },
+  { id: 'consultas', label: 'Consultas', icon: '🩺' },
   { id: 'crescimento', label: 'Crescimento', icon: '📏' },
+  { id: 'resumo', label: 'Resumo', icon: '📊' },
   { id: 'sonecas', label: 'Sonecas', icon: '⛅' },
   { id: 'vigilia', label: 'Janelas', icon: '⏱️' },
   { id: 'noite', label: 'Noite', icon: '🌙' },
@@ -62,12 +68,18 @@ export default function HistoricoPage() {
   const [registrosAlim, setRegistrosAlim] = useState<RegistroAmamentacao[]>([])
   const [registrosFralda, setRegistrosFralda] = useState<RegistroFralda[]>([])
   const [, setRegistrosOrdenha] = useState<RegistroOrdenha[]>([])
+  const [registrosMedidas, setRegistrosMedidas] = useState<RegistroMedida[]>([])
+  const [registrosConsultas, setRegistrosConsultas] = useState<RegistroConsulta[]>([])
   const [loading, setLoading] = useState(true)
   const [modalConfig, setModalConfig] = useState<TipoModal | null>(null)
+  const [medidaModalParaEditar, setMedidaModalParaEditar] = useState<RegistroMedida | null>(null)
+  const [consultaModalParaEditar, setConsultaModalParaEditar] = useState<RegistroConsulta | null>(null)
+  const [consultaModalCriarAberto, setConsultaModalCriarAberto] = useState(false)
+  const [documentoParaVisualizar, setDocumentoParaVisualizar] = useState<any | null>(null)
   const [avisandoSync, setAvisandoSync] = useState(false)
 
   // Sub-filtro para a aba de registros detalhados
-  const [filtroCategoria, setFiltroCategoria] = useState<'todos' | 'sono' | 'alim' | 'fralda'>('todos')
+  const [filtroCategoria, setFiltroCategoria] = useState<'todos' | 'sono' | 'alim' | 'fralda' | 'medida' | 'consulta'>('todos')
 
   // Carrega todos os registros
   const buscarDados = useCallback(async () => {
@@ -126,6 +138,14 @@ export default function HistoricoPage() {
       .order('horario', { ascending: false })
     setRegistrosOrdenha(ordenhas ?? [])
 
+    // 5. Medidas (Crescimento)
+    const meds = await buscarMedidas(bebeAtivo.id, bebeAtivo)
+    setRegistrosMedidas(meds)
+
+    // 6. Consultas Médicas (Periódicas e Emergências)
+    const cons = await buscarConsultas(bebeAtivo.id)
+    setRegistrosConsultas(cons)
+
     setLoading(false)
   }, [bebeAtivo, diasFiltro])
 
@@ -136,7 +156,7 @@ export default function HistoricoPage() {
   // Sincronização em tempo real quando o parceiro adicionar/editar
   useRealtimeSync({
     bebeId: bebeAtivo?.id,
-    tabelas: ['sono', 'amamentacao', 'fraldas', 'ordenha'],
+    tabelas: ['sono', 'amamentacao', 'fraldas', 'ordenha', 'medidas', 'consultas'],
     onChange: () => {
       setAvisandoSync(true)
       buscarDados()
@@ -311,7 +331,7 @@ export default function HistoricoPage() {
   // -------------------------------------------------------------------------
   type EventoHistorico = {
     id: string
-    categoria: 'sono' | 'amamentacao' | 'fralda'
+    categoria: 'sono' | 'amamentacao' | 'fralda' | 'medida' | 'consulta'
     horario: string
     titulo: string
     subtitulo: string
@@ -327,10 +347,15 @@ export default function HistoricoPage() {
     registroOriginal: any
     autor?: string
     ehVoce?: boolean
+    documentoUrl?: string | null
+    documentoNome?: string | null
+    documentoTipo?: string | null
   }
 
   const timelineEventos = useMemo<EventoHistorico[]>(() => {
     const lista: EventoHistorico[] = []
+    const corte = new Date()
+    corte.setDate(corte.getDate() - diasFiltro)
 
     if (filtroCategoria === 'todos' || filtroCategoria === 'sono') {
       registrosSono.forEach((s) => {
@@ -445,9 +470,81 @@ export default function HistoricoPage() {
       })
     }
 
+    if (filtroCategoria === 'todos' || filtroCategoria === 'medida') {
+      registrosMedidas.forEach((m) => {
+        const d = new Date(m.data + 'T12:00:00')
+        if (d.getTime() < corte.getTime() && filtroCategoria !== 'medida') return
+
+        const tags: string[] = []
+        if (m.peso_kg) tags.push(`⚖️ ${m.peso_kg} kg`)
+        if (m.altura_cm) tags.push(`📏 ${m.altura_cm} cm`)
+        if (m.perimetro_cefalico_cm) tags.push(`🧠 ${m.perimetro_cefalico_cm} cm`)
+
+        const infoAutor = m.registrado_por ? obterInfoAutor(m.registrado_por) : null
+
+        lista.push({
+          id: m.id,
+          categoria: 'medida',
+          horario: `${m.data}T12:00:00`,
+          titulo: 'Medição de Peso & Altura',
+          subtitulo: m.observacao || 'Curva de Crescimento SBP / OMS',
+          horarioFormatado: new Date(m.data + 'T12:00:00').toLocaleDateString('pt-BR'),
+          duracaoStr: m.peso_kg ? `${m.peso_kg} kg` : (m.altura_cm ? `${m.altura_cm} cm` : 'Medição'),
+          tags,
+          observacao: m.observacao,
+          icone: '⚖️',
+          iconClass: 'historico-card-icon-medida',
+          cardClass: 'historico-card-medida',
+          metricClass: 'historico-metric-medida',
+          registroOriginal: m,
+          autor: infoAutor?.textoBadge,
+          ehVoce: infoAutor?.ehVoce,
+        })
+      })
+    }
+
+    if (filtroCategoria === 'todos' || filtroCategoria === 'consulta') {
+      registrosConsultas.forEach((c) => {
+        const d = new Date(c.data_hora)
+        if (d.getTime() < corte.getTime() && filtroCategoria !== 'consulta') return
+
+        const ehEmergencia = c.tipo === 'emergencia'
+        const cfg = TIPOS_CONSULTA_CONFIG[c.tipo as TipoConsulta] || TIPOS_CONSULTA_CONFIG.periodica
+
+        const tags: string[] = [cfg.label]
+        if (c.motivo) tags.push(c.motivo)
+        if (c.peso_kg) tags.push(`⚖️ ${c.peso_kg} kg`)
+        if (c.documento_url) tags.push('📎 Anexo')
+
+        const infoAutor = c.registrado_por ? obterInfoAutor(c.registrado_por) : null
+
+        lista.push({
+          id: c.id,
+          categoria: 'consulta',
+          horario: c.data_hora,
+          titulo: c.titulo,
+          subtitulo: [c.medico_clinica, c.diagnostico ? `Parecer: ${c.diagnostico}` : null].filter(Boolean).join(' • ') || cfg.descricao,
+          horarioFormatado: `${new Date(c.data_hora).toLocaleDateString('pt-BR')} às ${formatHora(c.data_hora)}`,
+          duracaoStr: ehEmergencia ? '🚨 Emergência' : '🩺 Consulta',
+          tags,
+          observacao: c.observacoes || c.diagnostico,
+          icone: ehEmergencia ? '🚨' : '🩺',
+          iconClass: ehEmergencia ? 'historico-card-icon-emergencia' : 'historico-card-icon-consulta',
+          cardClass: ehEmergencia ? 'historico-card-emergencia' : 'historico-card-consulta',
+          metricClass: ehEmergencia ? 'historico-metric-emergencia' : 'historico-metric-consulta',
+          registroOriginal: c,
+          autor: infoAutor?.textoBadge,
+          ehVoce: infoAutor?.ehVoce,
+          documentoUrl: c.documento_url,
+          documentoNome: c.documento_nome,
+          documentoTipo: c.documento_tipo,
+        })
+      })
+    }
+
     lista.sort((a, b) => new Date(b.horario).getTime() - new Date(a.horario).getTime())
     return lista
-  }, [registrosSono, registrosAlim, registrosFralda, filtroCategoria, obterInfoAutor])
+  }, [registrosSono, registrosAlim, registrosFralda, registrosMedidas, registrosConsultas, filtroCategoria, diasFiltro, obterInfoAutor])
 
   const gruposPorDia = useMemo(() => {
     const grupos: Record<string, { diaFormatado: string; eventos: EventoHistorico[] }> = {}
@@ -563,7 +660,214 @@ export default function HistoricoPage() {
         ) : (
           <div className="napper-trends-body">
             {/* ========================================================
-                ABA 1: RESUMO DO SONO (Prints 9 e 10)
+                ABA: CONSULTAS MÉDICAS & HISTÓRICO DE SAÚDE
+                ======================================================== */}
+            {abaAtiva === 'consultas' && (
+              <div className="napper-tab-content consultas-dashboard">
+                {/* Header com botão de Nova Consulta */}
+                <div className="consultas-header-card">
+                  <div className="consultas-header-info">
+                    <h3>
+                      <Stethoscope size={19} style={{ color: '#38bdf8' }} /> Consultas & Saúde
+                    </h3>
+                    <p>Acompanhamento médico, puericultura e prontos-socorros</p>
+                  </div>
+
+                  <button
+                    id="btn-nova-consulta-historico"
+                    className="consultas-btn-nova"
+                    onClick={() => setConsultaModalCriarAberto(true)}
+                  >
+                    <Plus size={16} /> Nova Consulta
+                  </button>
+                </div>
+
+                {/* Grid de Estatísticas Rápidas */}
+                <div className="consultas-stats-grid">
+                  <div className="consultas-stat-card">
+                    <span className="consultas-stat-val">{registrosConsultas.length}</span>
+                    <span className="consultas-stat-lbl">Total</span>
+                  </div>
+                  <div className="consultas-stat-card">
+                    <span className="consultas-stat-val" style={{ color: '#38bdf8' }}>
+                      {registrosConsultas.filter((c) => c.tipo === 'periodica').length}
+                    </span>
+                    <span className="consultas-stat-lbl">Rotina</span>
+                  </div>
+                  <div className="consultas-stat-card">
+                    <span className="consultas-stat-val" style={{ color: '#f87171' }}>
+                      {registrosConsultas.filter((c) => c.tipo === 'emergencia').length}
+                    </span>
+                    <span className="consultas-stat-lbl">Emergência</span>
+                  </div>
+                  <div className="consultas-stat-card">
+                    <span className="consultas-stat-val" style={{ color: '#34d399' }}>
+                      {registrosConsultas.filter((c) => c.documento_url).length}
+                    </span>
+                    <span className="consultas-stat-lbl">Com Anexo</span>
+                  </div>
+                </div>
+
+                {/* Lista de Consultas */}
+                <div className="consultas-lista">
+                  {registrosConsultas.length === 0 ? (
+                    <div className="historico-vazio-card" style={{ padding: '2.5rem 1.5rem' }}>
+                      <span className="vazio-emoji">🩺</span>
+                      <h4>Nenhuma consulta registrada</h4>
+                      <p>Cadastre as consultas de rotina (puericultura) ou idas ao pronto-socorro com fotos de receitas e exames.</p>
+                      <button
+                        className="btn-primary"
+                        style={{ marginTop: '0.85rem' }}
+                        onClick={() => setConsultaModalCriarAberto(true)}
+                      >
+                        <Plus size={16} /> Registrar Primeira Consulta
+                      </button>
+                    </div>
+                  ) : (
+                    registrosConsultas.map((c) => {
+                      const cfg = TIPOS_CONSULTA_CONFIG[c.tipo as TipoConsulta] || TIPOS_CONSULTA_CONFIG.periodica
+                      const dataFormatada = new Date(c.data_hora).toLocaleDateString('pt-BR', {
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                      const horaFormatada = formatHora(c.data_hora)
+
+                      return (
+                        <motion.div
+                          key={c.id}
+                          className={`consulta-card-item consulta-card-${c.tipo}`}
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                        >
+                          <div className="consulta-top-bar">
+                            <div className="consulta-tit-wrap">
+                              <h4 className="consulta-tit">{c.titulo}</h4>
+                              <div className="consulta-sub-info">
+                                <span>
+                                  <Clock size={12} /> {dataFormatada} às {horaFormatada}
+                                </span>
+                                {c.medico_clinica && (
+                                  <span>
+                                    <Stethoscope size={12} /> {c.medico_clinica}
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+
+                            <span
+                              className="consulta-badge-tipo"
+                              style={{
+                                color: cfg.corBadge,
+                                backgroundColor: cfg.bgBadge,
+                                border: `1px solid ${cfg.corBadge}40`,
+                              }}
+                            >
+                              <span>{cfg.emoji}</span>
+                              <span>{cfg.label}</span>
+                            </span>
+                          </div>
+
+                          {/* Motivo ou Parecer */}
+                          {(c.motivo || c.diagnostico) && (
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem', fontSize: '0.76rem' }}>
+                              {c.motivo && (
+                                <span style={{ color: '#94a3b8' }}>
+                                  Motivo: <strong style={{ color: '#e2e8f0' }}>{c.motivo}</strong>
+                                </span>
+                              )}
+                              {c.motivo && c.diagnostico && <span>•</span>}
+                              {c.diagnostico && (
+                                <span style={{ color: '#94a3b8' }}>
+                                  Parecer: <strong style={{ color: '#bae6fd' }}>{c.diagnostico}</strong>
+                                </span>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Observações */}
+                          {c.observacoes && (
+                            <div className="consulta-obs-box">
+                              <p>💬 &ldquo;{c.observacoes}&rdquo;</p>
+                            </div>
+                          )}
+
+                          {/* Medidas aferidas */}
+                          {(c.peso_kg || c.altura_cm || c.perimetro_cefalico_cm) && (
+                            <div className="consulta-medidas-row">
+                              {c.peso_kg && <span className="chip-medida">⚖️ {c.peso_kg} kg</span>}
+                              {c.altura_cm && <span className="chip-medida">📏 {c.altura_cm} cm</span>}
+                              {c.perimetro_cefalico_cm && (
+                                <span className="chip-medida">🧠 {c.perimetro_cefalico_cm} cm</span>
+                              )}
+                            </div>
+                          )}
+
+                          {/* Anexo de Documento / Exame */}
+                          {c.documento_url && (
+                            <div className="consulta-doc-anexo">
+                              <div className="consulta-doc-left">
+                                <FileText size={16} />
+                                <span className="consulta-doc-name">{c.documento_nome || 'Documento Anexado'}</span>
+                              </div>
+                              <button
+                                type="button"
+                                className="consulta-btn-ver-doc"
+                                onClick={() =>
+                                  setDocumentoParaVisualizar({
+                                    id: c.documento_id || 'doc-consulta',
+                                    bebe_id: bebeAtivo?.id || '',
+                                    titulo: c.titulo,
+                                    categoria: c.tipo === 'emergencia' ? 'atestado' : 'relatorio',
+                                    data_documento: c.data_hora.split('T')[0],
+                                    medico_clinica: c.medico_clinica || null,
+                                    observacoes: c.observacoes || null,
+                                    arquivo_url: c.documento_url!,
+                                    arquivo_path: '',
+                                    arquivo_nome: c.documento_nome || 'anexo_consulta',
+                                    arquivo_tipo: c.documento_tipo || null,
+                                    criado_em: c.data_hora,
+                                  })
+                                }
+                              >
+                                <Eye size={13} />
+                                <span>Ver Anexo</span>
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Ações: Editar e Excluir */}
+                          <div className="consulta-card-acoes">
+                            <button
+                              className="btn-edit-medida"
+                              onClick={() => setConsultaModalParaEditar(c)}
+                            >
+                              <Pencil size={13} />
+                              <span>Editar</span>
+                            </button>
+                            <button
+                              className="btn-trash-medida"
+                              onClick={async () => {
+                                if (bebeAtivo && window.confirm('Deseja excluir esta consulta?')) {
+                                  await excluirConsulta(c.id, bebeAtivo.id)
+                                  buscarDados()
+                                }
+                              }}
+                              title="Excluir consulta"
+                            >
+                              <Trash2 size={15} />
+                            </button>
+                          </div>
+                        </motion.div>
+                      )
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* ========================================================
+                ABA: CRESCIMENTO (Curva SBP / OMS e Medições)
                 ======================================================== */}
             {abaAtiva === 'crescimento' && (
               <CurvaCrescimento />
@@ -825,10 +1129,12 @@ export default function HistoricoPage() {
                 {/* Filtro rápido por tipo de registro com contador dinâmico */}
                 <div className="historico-filter-chips">
                   {[
-                    { id: 'todos', label: 'Todos', count: registrosSono.length + registrosAlim.length + registrosFralda.length },
+                    { id: 'todos', label: 'Todos', count: registrosSono.length + registrosAlim.length + registrosFralda.length + registrosMedidas.length + registrosConsultas.length },
                     { id: 'sono', label: '💤 Sono', count: registrosSono.length },
                     { id: 'alim', label: '🍼 Alimentação', count: registrosAlim.length },
                     { id: 'fralda', label: '🩲 Fraldas', count: registrosFralda.length },
+                    { id: 'medida', label: '📏 Medidas', count: registrosMedidas.length },
+                    { id: 'consulta', label: '🩺 Consultas', count: registrosConsultas.length },
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -866,7 +1172,15 @@ export default function HistoricoPage() {
                             <motion.div
                               key={ev.id}
                               className={`historico-card-item ${ev.cardClass}`}
-                              onClick={() => setModalConfig({ modo: 'editar', categoria: ev.categoria, registro: ev.registroOriginal })}
+                              onClick={() => {
+                                if (ev.categoria === 'medida') {
+                                  setMedidaModalParaEditar(ev.registroOriginal)
+                                } else if (ev.categoria === 'consulta') {
+                                  setConsultaModalParaEditar(ev.registroOriginal)
+                                } else {
+                                  setModalConfig({ modo: 'editar', categoria: ev.categoria, registro: ev.registroOriginal })
+                                }
+                              }}
                               whileHover={{ scale: 1.01, y: -2 }}
                               whileTap={{ scale: 0.98 }}
                             >
@@ -896,10 +1210,43 @@ export default function HistoricoPage() {
                                   )}
                                 </div>
 
+                                {ev.subtitulo && ev.categoria === 'consulta' && (
+                                  <p style={{ fontSize: '0.75rem', color: '#94a3b8' }}>
+                                    {ev.subtitulo}
+                                  </p>
+                                )}
+
                                 {ev.observacao && (
                                   <p className="historico-card-obs" title={ev.observacao}>
                                     💬 &ldquo;{ev.observacao}&rdquo;
                                   </p>
+                                )}
+
+                                {ev.documentoUrl && (
+                                  <button
+                                    type="button"
+                                    className="historico-doc-chip"
+                                    onClick={(e) => {
+                                      e.stopPropagation()
+                                      setDocumentoParaVisualizar({
+                                        id: ev.registroOriginal?.documento_id || 'doc-consulta',
+                                        bebe_id: bebeAtivo?.id || '',
+                                        titulo: ev.titulo,
+                                        categoria: ev.registroOriginal?.tipo === 'emergencia' ? 'atestado' : 'relatorio',
+                                        data_documento: ev.horario.split('T')[0],
+                                        medico_clinica: ev.registroOriginal?.medico_clinica || null,
+                                        observacoes: ev.observacao || null,
+                                        arquivo_url: ev.documentoUrl,
+                                        arquivo_path: '',
+                                        arquivo_nome: ev.documentoNome || 'documento',
+                                        arquivo_tipo: ev.documentoTipo || null,
+                                        criado_em: ev.horario,
+                                      })
+                                    }}
+                                  >
+                                    <Paperclip size={12} />
+                                    <span>{ev.documentoNome || 'Ver documento anexado'}</span>
+                                  </button>
                                 )}
                               </div>
 
@@ -927,7 +1274,7 @@ export default function HistoricoPage() {
         <div style={{ height: '5.5rem' }} />
       </div>
 
-      {/* Modal de Edição de Registros */}
+      {/* Modal de Edição de Registros Gerais (Sono, Mamada, Fralda) */}
       {modalConfig && (
         <RegistroModal
           config={modalConfig}
@@ -937,6 +1284,48 @@ export default function HistoricoPage() {
             buscarDados()
             recarregarBebe()
           }}
+        />
+      )}
+
+      {/* Modal de Edição de Medidas e Peso Passados */}
+      <AnimatePresence>
+        {medidaModalParaEditar && (
+          <MedidaModal
+            medidaEdicao={medidaModalParaEditar}
+            onFechar={() => setMedidaModalParaEditar(null)}
+            onSalvo={() => {
+              setMedidaModalParaEditar(null)
+              buscarDados()
+              recarregarBebe()
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Modal de Consulta Médica (Criar ou Editar) */}
+      <AnimatePresence>
+        {(consultaModalParaEditar || consultaModalCriarAberto) && (
+          <ConsultaModal
+            consultaEdicao={consultaModalParaEditar}
+            onFechar={() => {
+              setConsultaModalParaEditar(null)
+              setConsultaModalCriarAberto(false)
+            }}
+            onSalvo={() => {
+              setConsultaModalParaEditar(null)
+              setConsultaModalCriarAberto(false)
+              buscarDados()
+              recarregarBebe()
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Modal Visualizador de Documento Anexo */}
+      {documentoParaVisualizar && (
+        <DocumentoViewerModal
+          documento={documentoParaVisualizar}
+          onFechar={() => setDocumentoParaVisualizar(null)}
         />
       )}
 

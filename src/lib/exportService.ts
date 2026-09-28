@@ -1,7 +1,8 @@
 import { supabase } from './supabase'
-import type { Bebe, RegistroSono, RegistroAmamentacao, RegistroFralda, RegistroOrdenha, DocumentoBebe } from '../types'
+import type { Bebe, RegistroSono, RegistroAmamentacao, RegistroFralda, RegistroOrdenha, DocumentoBebe, RegistroConsulta } from '../types'
 import type { RegistroMedida } from './medidasService'
 import { buscarMedidas } from './medidasService'
+import { buscarConsultas } from './consultasService'
 
 export interface EventoAgendaExport {
   id: string
@@ -39,6 +40,7 @@ export interface DadosCompletosBebe {
   vacinasReg: VacinaRegExport[]
   agenda: EventoAgendaExport[]
   documentos: DocumentoBebe[]
+  consultas?: RegistroConsulta[]
   periodoDias?: number // se undefined, todo o histórico
 }
 
@@ -233,6 +235,7 @@ export async function buscarTodosDadosBebe(
       { data: dVacRef },
       { data: dVacReg },
       medidas,
+      consultas,
     ] = await Promise.all([
       qSono,
       qAlim,
@@ -243,6 +246,7 @@ export async function buscarTodosDadosBebe(
       qVacRef,
       qVacReg,
       buscarMedidas(bebeId, bebe),
+      buscarConsultas(bebeId),
     ])
 
     return {
@@ -256,6 +260,7 @@ export async function buscarTodosDadosBebe(
       vacinasReg: (dVacReg ?? []) as VacinaRegExport[],
       agenda: (dAgenda ?? []) as EventoAgendaExport[],
       documentos: (dDocs ?? []) as DocumentoBebe[],
+      consultas: consultas ?? [],
       periodoDias: diasLimite,
     }
   } catch (err) {
@@ -569,7 +574,7 @@ export function gerarTextoWhatsApp(relatorio: RelatorioPediatrico): string {
  * Exporta todos os dados em uma planilha CSV com UTF-8 BOM compatível com Microsoft Excel
  */
 export function exportarCSV(dados: DadosCompletosBebe, nomeBebe: string): void {
-  const { sono, amamentacao, fraldas, medidas, vacinasReg, vacinasRef, agenda, documentos } = dados
+  const { sono, amamentacao, fraldas, medidas, vacinasReg, vacinasRef, agenda, documentos, consultas = [] } = dados
 
   const vacMap = new Map<number, VacinaRefExport>()
   vacinasRef.forEach((v) => vacMap.set(v.id, v))
@@ -690,6 +695,18 @@ export function exportarCSV(dados: DadosCompletosBebe, nomeBebe: string): void {
       duracaoQtd: '1 anexo',
       detalhes: [doc.titulo, doc.medico_clinica ? `Dr(a): ${doc.medico_clinica}` : ''].filter(Boolean).join(' | '),
       observacao: doc.observacoes ?? '',
+    })
+  })
+
+  // Consultas Médicas
+  consultas.forEach((c) => {
+    linhas.push({
+      dataHora: c.data_hora,
+      categoria: 'Consulta Médica',
+      tipo: c.tipo === 'emergencia' ? 'Emergência / PS' : 'Consulta Pediátrica',
+      duracaoQtd: [c.peso_kg ? `${c.peso_kg} kg` : null, c.altura_cm ? `${c.altura_cm} cm` : null].filter(Boolean).join(' • ') || 'Realizada',
+      detalhes: [c.titulo, c.medico_clinica ? `Dr(a): ${c.medico_clinica}` : null, c.diagnostico ? `Diagnóstico: ${c.diagnostico}` : null].filter(Boolean).join(' | '),
+      observacao: c.observacoes ?? '',
     })
   })
 

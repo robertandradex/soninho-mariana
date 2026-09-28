@@ -9,6 +9,7 @@ export interface RegistroMedida {
   altura_cm?: number | null
   perimetro_cefalico_cm?: number | null
   observacao?: string | null
+  registrado_por?: string | null
   criado_em?: string
 }
 
@@ -74,11 +75,18 @@ export async function buscarMedidas(bebeId: string, bebeAtivo?: Bebe | null): Pr
   return lista.sort((a, b) => new Date(a.data).getTime() - new Date(b.data).getTime())
 }
 
+const isUuid = (str?: string) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str || '')
+
 export async function salvarMedida(
   dados: Omit<RegistroMedida, 'id'> & { id?: string },
   userId?: string
 ): Promise<RegistroMedida> {
-  const id = dados.id || (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'med-' + Date.now())
+  const ehNascimento = dados.id === 'medida-nascimento'
+  const id = (dados.id && isUuid(dados.id))
+    ? dados.id
+    : (typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : 'med-' + Date.now())
+
   const nova: RegistroMedida = {
     ...dados,
     id,
@@ -86,7 +94,11 @@ export async function salvarMedida(
   }
 
   // 1. Salva localmente primeiro para resposta instantânea
-  const atuais = lerLocal(dados.bebe_id)
+  let atuais = lerLocal(dados.bebe_id)
+  if (ehNascimento) {
+    atuais = atuais.filter((m) => m.id !== 'medida-nascimento')
+  }
+
   const idx = atuais.findIndex((m) => m.id === id)
   if (idx >= 0) {
     atuais[idx] = nova
@@ -97,16 +109,18 @@ export async function salvarMedida(
 
   // 2. Tenta sincronizar com o Supabase
   try {
-    await supabase.from('medidas').upsert({
-      id: nova.id,
-      bebe_id: nova.bebe_id,
-      data: nova.data,
-      peso_kg: nova.peso_kg,
-      altura_cm: nova.altura_cm,
-      perimetro_cefalico_cm: nova.perimetro_cefalico_cm,
-      observacao: nova.observacao,
-      registrado_por: userId || null,
-    })
+    if (isUuid(nova.id)) {
+      await supabase.from('medidas').upsert({
+        id: nova.id,
+        bebe_id: nova.bebe_id,
+        data: nova.data,
+        peso_kg: nova.peso_kg,
+        altura_cm: nova.altura_cm,
+        perimetro_cefalico_cm: nova.perimetro_cefalico_cm,
+        observacao: nova.observacao,
+        registrado_por: userId || null,
+      })
+    }
 
     // Sincroniza também na tabela bebes para manter perfil sempre com a medida mais recente
     if (nova.peso_kg || nova.altura_cm) {
@@ -131,9 +145,11 @@ export async function excluirMedida(id: string, bebeId: string): Promise<void> {
   salvarLocal(bebeId, atuais)
 
   // 2. Remove no Supabase se possível
-  try {
-    await supabase.from('medidas').delete().eq('id', id)
-  } catch (err) {
-    console.warn('Erro ao deletar no Supabase:', err)
+  if (isUuid(id)) {
+    try {
+      await supabase.from('medidas').delete().eq('id', id)
+    } catch (err) {
+      console.warn('Erro ao deletar no Supabase:', err)
+    }
   }
 }
