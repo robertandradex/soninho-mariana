@@ -870,7 +870,9 @@ export default function HistoricoPage() {
                 ABA: CRESCIMENTO (Curva SBP / OMS e Medições)
                 ======================================================== */}
             {abaAtiva === 'crescimento' && (
-              <CurvaCrescimento />
+              <div className="napper-tab-content">
+                <CurvaCrescimento />
+              </div>
             )}
 
             {abaAtiva === 'resumo' && (

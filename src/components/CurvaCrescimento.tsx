@@ -17,22 +17,39 @@ interface CurvaCrescimentoProps {
   onAdicionarMedida?: () => void
 }
 
-function calcularIdadeMeses(dataMedicao: string, dataNasc: string): number {
+function calcularIdadeMeses(dataMedicao: string, dataNasc?: string | null): number {
+  if (!dataMedicao || !dataNasc) return 0
   const dMed = new Date(dataMedicao).getTime()
   const dNasc = new Date(dataNasc).getTime()
+  if (isNaN(dMed) || isNaN(dNasc)) return 0
   const diffDias = (dMed - dNasc) / (1000 * 60 * 60 * 24)
   if (diffDias <= 0) return 0
-  return Number((diffDias / 30.4375).toFixed(2))
+  const val = Number((diffDias / 30.4375).toFixed(2))
+  return isNaN(val) ? 0 : val
 }
 
 function formatarIdadeExtenso(meses: number): string {
-  if (meses <= 0) return 'Ao nascer'
+  if (typeof meses !== 'number' || isNaN(meses) || meses <= 0) return 'Ao nascer'
   const totalDias = Math.round(meses * 30.4375)
   if (totalDias < 30) return `${totalDias} dias`
   const m = Math.floor(meses)
   const d = Math.round((meses - m) * 30.4375)
   if (d === 0) return `${m} ${m === 1 ? 'mês' : 'meses'}`
   return `${m} ${m === 1 ? 'mês' : 'meses'} e ${d}d`
+}
+
+function extrairData(dataStr?: string | null) {
+  if (!dataStr) return { dia: '--', mes: '--' }
+  const limpo = dataStr.includes('T') ? dataStr.split('T')[0] : dataStr
+  if (limpo.includes('-')) {
+    const p = limpo.split('-')
+    return { dia: p[2] || '--', mes: p[1] || '--' }
+  }
+  if (limpo.includes('/')) {
+    const p = limpo.split('/')
+    return { dia: p[0] || '--', mes: p[1] || '--' }
+  }
+  return { dia: '--', mes: '--' }
 }
 
 export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimentoProps) {
@@ -65,12 +82,17 @@ export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimento
   const carregar = useCallback(async () => {
     if (!bebeAtivo) return
     setLoading(true)
-    const dados = await buscarMedidas(bebeAtivo.id, bebeAtivo)
-    setMedidas(dados)
-    if (dados.length > 0) {
-      setMedidaSelecionada(dados[dados.length - 1])
+    try {
+      const dados = await buscarMedidas(bebeAtivo.id, bebeAtivo)
+      setMedidas(dados)
+      if (dados.length > 0) {
+        setMedidaSelecionada(dados[dados.length - 1])
+      }
+    } catch (err) {
+      console.error('Erro ao buscar medidas:', err)
+    } finally {
+      setLoading(false)
     }
-    setLoading(false)
   }, [bebeAtivo])
 
   useEffect(() => {
@@ -83,11 +105,11 @@ export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimento
     return medidas
       .filter((m) => {
         const val = tipoGrafico === 'peso' ? m.peso_kg : m.altura_cm
-        return val !== null && val !== undefined && val > 0
+        return val !== null && val !== undefined && !isNaN(Number(val)) && Number(val) > 0
       })
       .map((m) => {
         const idadeMeses = calcularIdadeMeses(m.data, bebeAtivo.data_nascimento)
-        const valor = tipoGrafico === 'peso' ? m.peso_kg! : m.altura_cm!
+        const valor = Number(tipoGrafico === 'peso' ? m.peso_kg! : m.altura_cm!)
         const ref = interpolarReferencia(tabelaAtual, idadeMeses)
         const avaliacao = avaliarPercentil(valor, ref, tipoGrafico)
         return {
@@ -116,17 +138,20 @@ export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimento
   const maxY = tipoGrafico === 'peso' ? 12.5 : 82.0
 
   const getX = (mes: number) => {
-    const clamped = Math.max(minX, Math.min(maxX, mes))
+    const safeMes = typeof mes === 'number' && !isNaN(mes) ? mes : 0
+    const clamped = Math.max(minX, Math.min(maxX, safeMes))
     return padLeft + ((clamped - minX) / (maxX - minX)) * (width - padLeft - padRight)
   }
 
   const getY = (val: number) => {
-    const clamped = Math.max(minY, Math.min(maxY, val))
+    const safeVal = typeof val === 'number' && !isNaN(val) ? val : minY
+    const clamped = Math.max(minY, Math.min(maxY, safeVal))
     return height - padBottom - ((clamped - minY) / (maxY - minY)) * (height - padTop - padBottom)
   }
 
   // Gera path SVG suave para cada percentil da SBP
   const gerarLinhaSvg = (chave: keyof PontoReferencia) => {
+    if (!tabelaAtual || tabelaAtual.length === 0) return ''
     return tabelaAtual
       .map((pt, i) => {
         const x = getX(pt.mes)
@@ -138,6 +163,7 @@ export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimento
 
   // Área sombreada entre p15 e p85 (faixa ideal SBP)
   const pathFaixaIdeal = useMemo(() => {
+    if (!tabelaAtual || tabelaAtual.length === 0) return ''
     const ida = tabelaAtual.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${getX(pt.mes).toFixed(1)} ${getY(pt.p85).toFixed(1)}`).join(' ')
     const volta = [...tabelaAtual].reverse().map((pt) => `L ${getX(pt.mes).toFixed(1)} ${getY(pt.p15).toFixed(1)}`).join(' ')
     return `${ida} ${volta} Z`
@@ -391,8 +417,8 @@ export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimento
                   >
                     <div className="medida-item-left">
                       <div className="medida-item-data-box">
-                        <span className="medida-item-dia">{m.data.split('-')[2]}</span>
-                        <span className="medida-item-mes">{m.data.split('-')[1]}</span>
+                        <span className="medida-item-dia">{extrairData(m.data).dia}</span>
+                        <span className="medida-item-mes">{extrairData(m.data).mes}</span>
                       </div>
                       <div className="medida-item-dados">
                         <span className="medida-item-idade">{formatarIdadeExtenso(idade)}</span>

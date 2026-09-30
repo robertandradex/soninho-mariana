@@ -28,39 +28,52 @@ export function useRealtimeSync(params: {
   useEffect(() => { onChangeRef.current = onChange },      [onChange])
   useEffect(() => { onOutroRef.current  = onOutroUsuario }, [onOutroUsuario])
 
+  const instanceId = useRef(Math.random().toString(36).slice(2, 9)).current
+
   useEffect(() => {
     if (!bebeId) return
 
-    const canais: RealtimeChannel[] = tabelas.map(tabela => {
-      const ch = supabase
-        .channel(`rt-${tabela}-${bebeId}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: tabela,
-            filter: `bebe_id=eq.${bebeId}`,
-          },
-          (payload) => {
-            onChangeRef.current()
-            // Detecta se foi outro usuário
-            const registradoPor = (payload.new as Record<string, unknown>)?.registrado_por
-              ?? (payload.old as Record<string, unknown>)?.registrado_por
-            if (userId && registradoPor && registradoPor !== userId) {
-              onOutroRef.current?.(tabela)
+    const canais: RealtimeChannel[] = []
+    try {
+      tabelas.forEach(tabela => {
+        const ch = supabase
+          .channel(`rt-${tabela}-${bebeId}-${instanceId}`)
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: tabela,
+              filter: `bebe_id=eq.${bebeId}`,
+            },
+            (payload) => {
+              onChangeRef.current()
+              // Detecta se foi outro usuário
+              const registradoPor = (payload.new as Record<string, unknown>)?.registrado_por
+                ?? (payload.old as Record<string, unknown>)?.registrado_por
+              if (userId && registradoPor && registradoPor !== userId) {
+                onOutroRef.current?.(tabela)
+              }
             }
-          }
-        )
-        .subscribe((s) => {
-          if (s === 'SUBSCRIBED') setStatus('conectado')
-          if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') setStatus('erro')
-        })
-      return ch
-    })
+          )
+          .subscribe((s) => {
+            if (s === 'SUBSCRIBED') setStatus('conectado')
+            if (s === 'CHANNEL_ERROR' || s === 'TIMED_OUT') setStatus('erro')
+          })
+        canais.push(ch)
+      })
+    } catch (err) {
+      console.warn('Aviso: falha ao inicializar canal realtime:', err)
+    }
 
     return () => {
-      canais.forEach(ch => supabase.removeChannel(ch))
+      canais.forEach(ch => {
+        try {
+          supabase.removeChannel(ch)
+        } catch {
+          /* ignore */
+        }
+      })
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bebeId, tabelas.join(','), userId])

@@ -90,16 +90,20 @@ export function obterTabelasReferencia(genero?: string | null) {
   }
 }
 
-// Interpolação linear para meses decimais (ex: 0.8 meses)
+// Interpolação linear para meses decimais (ex: 0.8 meses) com proteção contra NaN
 export function interpolarReferencia(tabela: PontoReferencia[], mesDec: number): PontoReferencia {
-  const clamped = Math.max(0, Math.min(12, mesDec))
+  if (!tabela || tabela.length === 0) {
+    return { mes: 0, p3: 0, p15: 0, p50: 0, p85: 0, p97: 0 }
+  }
+  const safeMes = typeof mesDec === 'number' && !isNaN(mesDec) ? mesDec : 0
+  const clamped = Math.max(0, Math.min(12, safeMes))
   const idx = Math.floor(clamped)
-  if (idx >= 12) return tabela[12]
+  if (idx >= 12 || idx >= tabela.length - 1) return tabela[Math.min(12, tabela.length - 1)]
   const prox = idx + 1
   const fracao = clamped - idx
 
-  const p0 = tabela[idx]
-  const p1 = tabela[prox]
+  const p0 = tabela[idx] || tabela[0]
+  const p1 = tabela[prox] || p0
 
   const lerp = (a: number, b: number) => a + (b - a) * fracao
 
@@ -113,26 +117,35 @@ export function interpolarReferencia(tabela: PontoReferencia[], mesDec: number):
   }
 }
 
-// Avalia o percentil aproximado e mensagem de diagnóstico pediátrico
+// Avalia o percentil aproximado e mensagem de diagnóstico pediátrico com proteção
 export function avaliarPercentil(valor: number, ref: PontoReferencia, tipo: 'peso' | 'altura') {
   let percentilAprox = 50
   let faixa: 'abaixo' | 'adequado_inferior' | 'ideal' | 'adequado_superior' | 'acima' = 'ideal'
   let mensagem = ''
 
-  if (valor < ref.p3) {
+  const safeVal = typeof valor === 'number' && !isNaN(valor) ? valor : 0
+  const p3 = ref?.p3 ?? 0
+  const p15 = ref?.p15 ?? 0
+  const p85 = ref?.p85 ?? 0
+  const p97 = ref?.p97 ?? 0
+
+  if (safeVal < p3) {
     percentilAprox = 2
     faixa = 'abaixo'
     mensagem = `${tipo === 'peso' ? 'Peso' : 'Comprimento'} abaixo do percentil 3. Converse com o pediatra para avaliação.`
-  } else if (valor < ref.p15) {
-    percentilAprox = Math.round(3 + ((valor - ref.p3) / (ref.p15 - ref.p3)) * 12)
+  } else if (safeVal < p15) {
+    const divisor = p15 - p3 || 1
+    percentilAprox = Math.round(3 + ((safeVal - p3) / divisor) * 12)
     faixa = 'adequado_inferior'
     mensagem = `${tipo === 'peso' ? 'Peso' : 'Comprimento'} entre os percentis 3 e 15. Crescimento dentro do esperado pela SBP.`
-  } else if (valor <= ref.p85) {
-    percentilAprox = Math.round(15 + ((valor - ref.p15) / (ref.p85 - ref.p15)) * 70)
+  } else if (safeVal <= p85) {
+    const divisor = p85 - p15 || 1
+    percentilAprox = Math.round(15 + ((safeVal - p15) / divisor) * 70)
     faixa = 'ideal'
     mensagem = `Excelente! ${tipo === 'peso' ? 'Peso' : 'Comprimento'} perfeitamente dentro da faixa recomendada pela SBP/OMS.`
-  } else if (valor <= ref.p97) {
-    percentilAprox = Math.round(85 + ((valor - ref.p85) / (ref.p97 - ref.p85)) * 12)
+  } else if (safeVal <= p97) {
+    const divisor = p97 - p85 || 1
+    percentilAprox = Math.round(85 + ((safeVal - p85) / divisor) * 12)
     faixa = 'adequado_superior'
     mensagem = `${tipo === 'peso' ? 'Peso' : 'Comprimento'} acima da média (p85-p97). Bebê forte com excelente desenvolvimento.`
   } else {
@@ -142,7 +155,7 @@ export function avaliarPercentil(valor: number, ref: PontoReferencia, tipo: 'pes
   }
 
   return {
-    percentilAprox,
+    percentilAprox: isNaN(percentilAprox) ? 50 : percentilAprox,
     faixa,
     mensagem,
   }
