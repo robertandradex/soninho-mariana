@@ -121,7 +121,7 @@ export default function LembreteModal({ onFechar, onSalvo, lembreteEdicao }: Lem
       />
 
       <motion.div
-        className="napper-drawer-sheet"
+        className="napper-drawer-sheet napper-drawer-sheet-has-footer"
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
@@ -143,7 +143,7 @@ export default function LembreteModal({ onFechar, onSalvo, lembreteEdicao }: Lem
           </button>
         </div>
 
-        <div style={{ padding: '0.5rem 0', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="napper-drawer-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {/* Sugestões rápidas 1-tap */}
           <div>
             <label className="modal-label">Sugestões comuns</label>
@@ -225,29 +225,31 @@ export default function LembreteModal({ onFechar, onSalvo, lembreteEdicao }: Lem
               onChange={(e) => setDescricao(e.target.value)}
             />
           </div>
+        </div>
 
-          {/* Botão Salvar */}
+        {/* Rodapé fixo com Botão Salvar Lembrete */}
+        <div className="napper-drawer-footer">
           <button
-            className="btn-primary"
+            className="btn-salvar-destaque"
             onClick={handleSalvar}
             disabled={salvando || sucesso || !titulo.trim()}
-            style={{ marginTop: '0.5rem', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
           >
             {sucesso ? (
               <>
-                <Check size={18} /> Lembrete Ativado!
+                <Check size={20} strokeWidth={2.4} /> <span>Lembrete Ativado!</span>
               </>
             ) : salvando ? (
-              'Salvando...'
+              <>
+                <span className="auth-spinner" style={{ width: 18, height: 18 }} />
+                <span>Salvando lembrete...</span>
+              </>
             ) : (
               <>
-                <Save size={18} /> Salvar Lembrete
+                <Save size={20} strokeWidth={2.4} /> <span>Salvar Lembrete</span>
               </>
             )}
           </button>
         </div>
-
-        <div style={{ height: 'calc(env(safe-area-inset-bottom, 1rem) + 1rem)' }} />
       </motion.div>
     </div>
   )

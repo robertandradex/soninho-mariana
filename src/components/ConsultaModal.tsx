@@ -207,12 +207,11 @@ export default function ConsultaModal({ onFechar, onSalvo, consultaEdicao }: Con
       />
 
       <motion.div
-        className="napper-drawer-sheet"
+        className="napper-drawer-sheet napper-drawer-sheet-has-footer"
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
         transition={{ type: 'spring', damping: 28, stiffness: 300 }}
-        style={{ maxHeight: '92vh', overflowY: 'auto' }}
       >
         <div className="napper-drawer-drag-handle" />
 
@@ -234,27 +233,26 @@ export default function ConsultaModal({ onFechar, onSalvo, consultaEdicao }: Con
           </button>
         </div>
 
-        {erro && (
-          <div
-            style={{
-              padding: '0.65rem 0.85rem',
-              borderRadius: '12px',
-              backgroundColor: 'rgba(239, 68, 68, 0.15)',
-              border: '1px solid rgba(239, 68, 68, 0.3)',
-              color: '#fca5a5',
-              fontSize: '0.8rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              marginBottom: '0.75rem',
-            }}
-          >
-            <AlertTriangle size={16} />
-            <span>{erro}</span>
-          </div>
-        )}
-
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem', paddingBottom: '1rem' }}>
+        <div className="napper-drawer-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          {erro && (
+            <div
+              style={{
+                padding: '0.65rem 0.85rem',
+                borderRadius: '12px',
+                backgroundColor: 'rgba(239, 68, 68, 0.15)',
+                border: '1px solid rgba(239, 68, 68, 0.3)',
+                color: '#fca5a5',
+                fontSize: '0.8rem',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.5rem',
+                marginBottom: '0.75rem',
+              }}
+            >
+              <AlertTriangle size={16} />
+              <span>{erro}</span>
+            </div>
+          )}
           {/* 1. Seleção de Tipo de Consulta */}
           <div>
             <label className="modal-label">Tipo de Consulta</label>
@@ -592,57 +590,54 @@ export default function ConsultaModal({ onFechar, onSalvo, consultaEdicao }: Con
             )}
           </div>
 
-          {/* Botões Salvar e Excluir */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '0.5rem' }}>
+        </div>
+
+        {/* Rodapé fixo com Botão Salvar e Excluir */}
+        <div className="napper-drawer-footer">
+          <button
+            className="btn-salvar-destaque"
+            onClick={handleSalvar}
+            disabled={salvando || sucesso || excluindo}
+          >
+            {sucesso ? (
+              <>
+                <Check size={20} strokeWidth={2.4} /> <span>Consulta registrada com sucesso!</span>
+              </>
+            ) : salvando ? (
+              <>
+                <span className="auth-spinner" style={{ width: 18, height: 18 }} />
+                <span>Salvando consulta...</span>
+              </>
+            ) : (
+              <>
+                <Save size={20} strokeWidth={2.4} /> <span>{consultaEdicao ? 'Atualizar Consulta' : 'Salvar Consulta'}</span>
+              </>
+            )}
+          </button>
+
+          {consultaEdicao && (
             <button
-              className="btn-primary"
-              onClick={handleSalvar}
-              disabled={salvando || sucesso || excluindo}
+              type="button"
+              className="btn-secondary"
+              onClick={handleExcluir}
+              disabled={salvando || excluindo}
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: '0.5rem',
-                padding: '0.85rem',
+                gap: '0.45rem',
+                color: '#f87171',
+                borderColor: 'rgba(239, 68, 68, 0.25)',
+                background: 'rgba(239, 68, 68, 0.08)',
+                padding: '0.65rem',
+                borderRadius: '12px',
               }}
             >
-              {sucesso ? (
-                <>
-                  <Check size={18} /> Consulta registrada com sucesso!
-                </>
-              ) : salvando ? (
-                'Salvando consulta...'
-              ) : (
-                <>
-                  <Save size={18} /> {consultaEdicao ? 'Atualizar Consulta' : 'Salvar Consulta no Histórico'}
-                </>
-              )}
+              <Trash2 size={16} />
+              <span>{excluindo ? 'Excluindo...' : 'Excluir esta consulta'}</span>
             </button>
-
-            {consultaEdicao && (
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={handleExcluir}
-                disabled={salvando || excluindo}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.45rem',
-                  color: '#f87171',
-                  borderColor: 'rgba(239, 68, 68, 0.25)',
-                  background: 'rgba(239, 68, 68, 0.08)',
-                }}
-              >
-                <Trash2 size={16} />
-                <span>{excluindo ? 'Excluindo...' : 'Excluir esta consulta'}</span>
-              </button>
-            )}
-          </div>
+          )}
         </div>
-
-        <div style={{ height: 'calc(env(safe-area-inset-bottom, 1rem) + 1rem)' }} />
       </motion.div>
 
       {/* Viewer do Documento Anexo */}

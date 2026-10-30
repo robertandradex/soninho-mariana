@@ -108,7 +108,7 @@ export default function MedidaModal({ onFechar, onSalvo, medidaEdicao }: MedidaM
       />
 
       <motion.div
-        className="napper-drawer-sheet"
+        className="napper-drawer-sheet napper-drawer-sheet-has-footer"
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
@@ -130,7 +130,7 @@ export default function MedidaModal({ onFechar, onSalvo, medidaEdicao }: MedidaM
           </button>
         </div>
 
-        <div style={{ padding: '0.5rem 0', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+        <div className="napper-drawer-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
           {/* Data da Medição */}
           <div>
             <label className="modal-label" style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -208,52 +208,54 @@ export default function MedidaModal({ onFechar, onSalvo, medidaEdicao }: MedidaM
               onChange={(e) => setObservacao(e.target.value)}
             />
           </div>
-
-          {/* Botões Salvar e Excluir */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginTop: '0.5rem' }}>
-            <button
-              className="btn-primary"
-              onClick={handleSalvar}
-              disabled={salvando || sucesso || excluindo}
-              style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}
-            >
-              {sucesso ? (
-                <>
-                  <Check size={18} /> Salvo com sucesso!
-                </>
-              ) : salvando ? (
-                'Salvando...'
-              ) : (
-                <>
-                  <Save size={18} /> {medidaEdicao ? 'Atualizar Medição' : 'Salvar Medição'}
-                </>
-              )}
-            </button>
-
-            {medidaEdicao && (
-              <button
-                type="button"
-                className="btn-secondary"
-                onClick={handleExcluir}
-                disabled={salvando || excluindo}
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '0.45rem',
-                  color: '#f87171',
-                  borderColor: 'rgba(239, 68, 68, 0.25)',
-                  background: 'rgba(239, 68, 68, 0.08)',
-                }}
-              >
-                <Trash2 size={16} />
-                <span>{excluindo ? 'Excluindo...' : 'Excluir esta medição'}</span>
-              </button>
-            )}
-          </div>
         </div>
 
-        <div style={{ height: 'calc(env(safe-area-inset-bottom, 1rem) + 1rem)' }} />
+        {/* Rodapé fixo com Botão Salvar e Excluir */}
+        <div className="napper-drawer-footer">
+          <button
+            className="btn-salvar-destaque"
+            onClick={handleSalvar}
+            disabled={salvando || sucesso || excluindo}
+          >
+            {sucesso ? (
+              <>
+                <Check size={20} strokeWidth={2.4} /> <span>Salvo com sucesso!</span>
+              </>
+            ) : salvando ? (
+              <>
+                <span className="auth-spinner" style={{ width: 18, height: 18 }} />
+                <span>Salvando medição...</span>
+              </>
+            ) : (
+              <>
+                <Save size={20} strokeWidth={2.4} /> <span>{medidaEdicao ? 'Atualizar Medição' : 'Salvar Medição'}</span>
+              </>
+            )}
+          </button>
+
+          {medidaEdicao && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleExcluir}
+              disabled={salvando || excluindo}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: '0.45rem',
+                color: '#f87171',
+                borderColor: 'rgba(239, 68, 68, 0.25)',
+                background: 'rgba(239, 68, 68, 0.08)',
+                padding: '0.65rem',
+                borderRadius: '12px',
+              }}
+            >
+              <Trash2 size={16} />
+              <span>{excluindo ? 'Excluindo...' : 'Excluir esta medição'}</span>
+            </button>
+          )}
+        </div>
       </motion.div>
     </div>
   )

@@ -157,7 +157,7 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
       />
 
       <motion.div
-        className="napper-drawer-sheet"
+        className="napper-drawer-sheet napper-drawer-sheet-has-footer"
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
@@ -194,16 +194,19 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
         </div>
 
         {sucesso ? (
-          <div className="modal-sucesso">
-            <div className="modal-sucesso-icone">
-              <Check size={32} />
+          <div className="napper-drawer-body">
+            <div className="modal-sucesso">
+              <div className="modal-sucesso-icone">
+                <Check size={32} />
+              </div>
+              <p>Medicamento registrado e sincronizado!</p>
             </div>
-            <p>Medicamento registrado e sincronizado!</p>
           </div>
         ) : (
-          <div style={{ padding: '0.5rem 0', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-            {/* Sugestões Rápidas de Medicamentos Comuns */}
-            <div>
+          <>
+            <div className="napper-drawer-body" style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {/* Sugestões Rápidas de Medicamentos Comuns */}
+              <div>
               <label className="modal-label">Medicamentos e Vitaminas Frequentes</label>
               <div style={{ display: 'flex', gap: '0.45rem', overflowX: 'auto', paddingBottom: '0.4rem' }}>
                 {MEDICAMENTOS_COMUNS.map((m) => {
@@ -436,31 +439,31 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
               </div>
             </div>
 
-            {/* Botão Salvar */}
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={handleSalvar}
-              disabled={salvando}
-              style={{
-                marginTop: '0.5rem',
-                backgroundColor: 'var(--emerald-500, #10b981)',
-                color: '#fff',
-                fontWeight: 700,
-              }}
-            >
-              {salvando ? (
-                'Salvando...'
-              ) : (
-                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
-                  <Save size={18} /> Registrar Dose ({nome})
-                </span>
-              )}
-            </button>
-          </div>
-        )}
+            </div>
 
-        <div style={{ height: 'calc(env(safe-area-inset-bottom, 1rem) + 0.5rem)' }} />
+            {/* Rodapé fixo: Botão Salvar SEMPRE visível no celular */}
+            <div className="napper-drawer-footer">
+              <button
+                type="button"
+                className="btn-salvar-destaque btn-salvar-destaque-emerald"
+                onClick={handleSalvar}
+                disabled={salvando}
+              >
+                {salvando ? (
+                  <>
+                    <span className="auth-spinner" style={{ width: 18, height: 18 }} />
+                    <span>Salvando medicação...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save size={20} strokeWidth={2.4} />
+                    <span>Salvar Medicamento ({nome || 'Dose'})</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </>
+        )}
       </motion.div>
     </div>
   )

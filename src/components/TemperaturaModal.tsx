@@ -165,7 +165,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
       />
 
       <motion.div
-        className="napper-drawer-sheet"
+        className="napper-drawer-sheet napper-drawer-sheet-has-footer"
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
         exit={{ y: '100%' }}
@@ -202,15 +202,18 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
         </div>
 
         {sucesso ? (
-          <div className="modal-sucesso">
-            <div className="modal-sucesso-icone">
-              <Check size={32} />
+          <div className="napper-drawer-body">
+            <div className="modal-sucesso">
+              <div className="modal-sucesso-icone">
+                <Check size={32} />
+              </div>
+              <p>Temperatura registrada com sucesso!</p>
             </div>
-            <p>Temperatura registrada com sucesso!</p>
           </div>
         ) : (
-          <div style={{ padding: '0.5rem 0', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-            {/* Bloco de Valor da Temperatura em Destaque */}
+          <>
+            <div className="napper-drawer-body" style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+              {/* Bloco de Valor da Temperatura em Destaque */}
             <div
               style={{
                 background: statusClini.bg,
@@ -488,31 +491,31 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
               />
             </div>
 
-            {/* Botão Salvar */}
-            <button
-              type="button"
-              className="btn-primary"
-              onClick={handleSalvar}
-              disabled={salvando}
-              style={{
-                marginTop: '0.5rem',
-                backgroundColor: statusClini.cor,
-                color: statusClini.status === 'normal' || statusClini.status === 'febril' ? '#000' : '#fff',
-                fontWeight: 700,
-              }}
-            >
-              {salvando ? (
-                'Salvando...'
-              ) : (
-                <span style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '0.5rem' }}>
-                  <Save size={18} /> Salvar Temperatura ({temperatura.toFixed(1)}°C)
-                </span>
-              )}
-            </button>
-          </div>
-        )}
+            </div>
 
-        <div style={{ height: 'calc(env(safe-area-inset-bottom, 1rem) + 0.5rem)' }} />
+            {/* Rodapé fixo: Botão Salvar com Altíssimo Destaque e SEMPRE Visível */}
+            <div className="napper-drawer-footer">
+              <button
+                type="button"
+                className="btn-salvar-destaque"
+                onClick={handleSalvar}
+                disabled={salvando}
+              >
+                {salvando ? (
+                  <>
+                    <span className="auth-spinner" style={{ width: 18, height: 18 }} />
+                    <span>Salvando temperatura...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save size={20} strokeWidth={2.4} />
+                    <span>Salvar Temperatura ({temperatura.toFixed(1)}°C)</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </>
+        )}
       </motion.div>
     </div>
   )
