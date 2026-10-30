@@ -11,7 +11,7 @@ import { X, Check, Trash2 } from 'lucide-react'
 // Tipos suportados pelo modal
 // -----------------------------------------------------------------------
 export type TipoModal =
-  | { modo: 'criar'; categoria: 'alimentacao'; subTipo?: 'mamadeira' | 'peito' }
+  | { modo: 'criar'; categoria: 'alimentacao'; subTipo?: 'mamadeira' | 'peito' | 'solidos' }
   | { modo: 'criar'; categoria: 'fralda'; subTipo?: string }
   | { modo: 'criar'; categoria: 'ordenha' }
   | { modo: 'criar'; categoria: 'sono'; subTipo?: 'soneca' | 'noite' | 'despertar' }
@@ -89,11 +89,15 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
   const [observacao, setObservacao] = useState<string>('')
 
   // --- campos de alimentação ---
-  const [tipoAlim, setTipoAlim] = useState<'mamadeira' | 'peito'>('mamadeira')
+  const [tipoAlim, setTipoAlim] = useState<'mamadeira' | 'peito' | 'solidos'>('mamadeira')
   const [lado, setLado] = useState<'esquerdo' | 'direito' | 'ambos'>('esquerdo')
   const [duracaoMin, setDuracaoMin] = useState('')
   const [volumeMl, setVolumeMl] = useState('')
   const [origemMamadeira, setOrigemMamadeira] = useState<'formula' | 'ordenhado'>('formula')
+  // --- sólidos / introdução alimentar ---
+  const [tipoSolidos, setTipoSolidos] = useState<'frutas' | 'salgada' | 'blw' | 'lanche'>('frutas')
+  const [aceitacaoSolidos, setAceitacaoSolidos] = useState<'tudo' | 'boa_parte' | 'pouco' | 'recusou'>('tudo')
+  const [alimentosSolidos, setAlimentosSolidos] = useState('')
 
   // --- campos de fralda ---
   const [tipoFralda, setTipoFralda] = useState<'xixi' | 'coco' | 'ambos'>('xixi')
@@ -299,6 +303,14 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
           if (tipoAlim === 'peito') {
             payload.lado = lado
             payload.duracao_min = duracaoMin ? Number(duracaoMin) : null
+          } else if (tipoAlim === 'solidos') {
+            payload.volume_ml = null
+            const notaSolidos = [
+              alimentosSolidos ? `Alimentos: ${alimentosSolidos}` : null,
+              observacao || null,
+            ].filter(Boolean).join(' • ')
+            payload.origem = `solidos:${tipoSolidos}:${aceitacaoSolidos}${notaSolidos ? `:${notaSolidos}` : ''}`
+            payload.duracao_min = aceitacaoSolidos === 'tudo' ? 4 : aceitacaoSolidos === 'boa_parte' ? 3 : aceitacaoSolidos === 'pouco' ? 2 : 1
           } else {
             payload.volume_ml = volumeMl ? Number(volumeMl) : null
             payload.origem = origemMamadeira
@@ -481,6 +493,8 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
       if (config.categoria === 'alimentacao') {
         return tipoAlim === 'peito'
           ? { icone: '🤱', titulo: 'Amamentação' }
+          : tipoAlim === 'solidos'
+          ? { icone: '🥣', titulo: 'Sólidos / Papinha' }
           : { icone: '🍼', titulo: 'Mamadeira' }
       }
       if (config.categoria === 'fralda') return { icone: '🩲', titulo: 'Troca de Fralda' }
@@ -871,6 +885,13 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                     >
                       🤱 Amamentação (Peito)
                     </button>
+                    <button
+                      type="button"
+                      className={`ob-chip ${tipoAlim === 'solidos' ? 'ob-chip-ativo' : ''}`}
+                      onClick={() => setTipoAlim('solidos')}
+                    >
+                      🥣 Sólidos (Papinha)
+                    </button>
                   </div>
 
                   {/* Nudge bar de horário */}
@@ -931,6 +952,100 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                         placeholder="ou digite os minutos"
                         value={duracaoMin}
                         onChange={(e) => setDuracaoMin(e.target.value)}
+                        className="ob-input"
+                      />
+                    </>
+                  ) : tipoAlim === 'solidos' ? (
+                    <>
+                      {/* Tipo de refeição sólida */}
+                      <label className="modal-label">Tipo de Refeição</label>
+                      <div className="modal-chips">
+                        {[
+                          { id: 'frutas' as const, label: '🍌 Papinha Doce (Frutas)' },
+                          { id: 'salgada' as const, label: '🍲 Papinha Salgada (Almoço/Jantar)' },
+                          { id: 'blw' as const, label: '🥦 BLW / Pedaços' },
+                          { id: 'lanche' as const, label: '🥣 Lanchinho' },
+                        ].map((r) => (
+                          <button
+                            key={r.id}
+                            type="button"
+                            className={`ob-chip ${tipoSolidos === r.id ? 'ob-chip-ativo' : ''}`}
+                            onClick={() => setTipoSolidos(r.id)}
+                          >
+                            {r.label}
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Aceitação da comida */}
+                      <label className="modal-label" style={{ marginTop: '0.6rem' }}>Aceitação da Refeição</label>
+                      <div className="napper-chips-grid-2">
+                        {[
+                          { id: 'tudo' as const, label: 'Comeu tudo', emoji: '😋' },
+                          { id: 'boa_parte' as const, label: 'Comeu boa parte', emoji: '🙂' },
+                          { id: 'pouco' as const, label: 'Comeu só um pouco', emoji: '😐' },
+                          { id: 'recusou' as const, label: 'Recusou / Não quis', emoji: '🥺' },
+                        ].map((ac) => (
+                          <button
+                            key={ac.id}
+                            type="button"
+                            className={`napper-chip-card ${aceitacaoSolidos === ac.id ? 'napper-chip-ativo' : ''}`}
+                            onClick={() => setAceitacaoSolidos(ac.id)}
+                          >
+                            <span className="napper-chip-emoji">{ac.emoji}</span>
+                            <span className="napper-chip-text">{ac.label}</span>
+                          </button>
+                        ))}
+                      </div>
+
+                      {/* Alimentos oferecidos */}
+                      <label className="modal-label" style={{ marginTop: '0.6rem' }}>Alimentos Oferecidos</label>
+                      <div style={{ display: 'flex', gap: '0.35rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                        {[
+                          'Banana',
+                          'Maçã',
+                          'Mamão',
+                          'Abacate',
+                          'Cenoura',
+                          'Batata doce',
+                          'Abóbora',
+                          'Frango',
+                          'Carne',
+                          'Feijão',
+                        ].map((alim) => (
+                          <button
+                            key={alim}
+                            type="button"
+                            className={`ob-chip ${alimentosSolidos.includes(alim) ? 'ob-chip-ativo' : ''}`}
+                            onClick={() => {
+                              setAlimentosSolidos((prev) => {
+                                if (prev.includes(alim)) {
+                                  return prev.replace(alim, '').replace(/,\s*,/g, ',').replace(/^,\s*|,\s*$/g, '').trim()
+                                }
+                                return prev ? `${prev}, ${alim}` : alim
+                              })
+                            }}
+                            style={{ fontSize: '0.75rem', padding: '0.2rem 0.5rem' }}
+                          >
+                            {alim}
+                          </button>
+                        ))}
+                      </div>
+                      <input
+                        type="text"
+                        placeholder="Ex: Banana com aveia amassadinha"
+                        value={alimentosSolidos}
+                        onChange={(e) => setAlimentosSolidos(e.target.value)}
+                        className="ob-input"
+                      />
+
+                      {/* Observação */}
+                      <label className="modal-label" style={{ marginTop: '0.6rem' }}>Comentário / Reação (opcional)</label>
+                      <input
+                        type="text"
+                        placeholder="Ex: adorou a textura, abriu a boca com vontade"
+                        value={observacao}
+                        onChange={(e) => setObservacao(e.target.value)}
                         className="ob-input"
                       />
                     </>

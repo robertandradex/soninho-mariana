@@ -9,6 +9,8 @@ import MedidaModal from './MedidaModal'
 import LembreteModal from './LembreteModal'
 import DocumentoModal from './DocumentoModal'
 import ConsultaModal from './ConsultaModal'
+import TemperaturaModal from './TemperaturaModal'
+import MedicamentoModal from './MedicamentoModal'
 import { AnimatePresence } from 'framer-motion'
 import type { TipoModal } from './RegistroModal'
 import { useBebe } from '../contexts/BebeContext'
@@ -22,6 +24,8 @@ export default function BottomNav() {
   const [lembreteModalAberto, setLembreteModalAberto] = useState(false)
   const [documentoModalAberto, setDocumentoModalAberto] = useState(false)
   const [consultaModalAberto, setConsultaModalAberto] = useState(false)
+  const [temperaturaModalAberto, setTemperaturaModalAberto] = useState(false)
+  const [medicamentoModalAberto, setMedicamentoModalAberto] = useState(false)
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -111,10 +115,15 @@ export default function BottomNav() {
         break
 
       case 'solidos':
+        setModalConfig({ modo: 'criar', categoria: 'alimentacao', subTipo: 'solidos' })
+        break
+
       case 'temperatura':
+        setTemperaturaModalAberto(true)
+        break
+
       case 'medicamento':
-        // Abre modal rápido de fralda/observação ou saúde
-        setModalConfig({ modo: 'criar', categoria: 'fralda', subTipo: acao })
+        setMedicamentoModalAberto(true)
         break
     }
   }
@@ -270,6 +279,32 @@ export default function BottomNav() {
             onFechar={() => setConsultaModalAberto(false)}
             onSalvo={() => {
               setConsultaModalAberto(false)
+              recarregarBebe()
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Modal de Temperatura */}
+      <AnimatePresence>
+        {temperaturaModalAberto && (
+          <TemperaturaModal
+            onFechar={() => setTemperaturaModalAberto(false)}
+            onSalvo={() => {
+              setTemperaturaModalAberto(false)
+              recarregarBebe()
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Modal de Medicamentos */}
+      <AnimatePresence>
+        {medicamentoModalAberto && (
+          <MedicamentoModal
+            onFechar={() => setMedicamentoModalAberto(false)}
+            onSalvo={() => {
+              setMedicamentoModalAberto(false)
               recarregarBebe()
             }}
           />

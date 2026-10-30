@@ -6,17 +6,19 @@ import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import LembreteModal, { type LembreteItem } from './LembreteModal'
+import {
+  extrairInfoConclusao,
+  alternarConclusaoLembrete,
+  limparDescricaoLembrete,
+  toLocalDateKey,
+} from '../lib/lembretesService'
 
 interface LembretesCardHomeProps {
   onAgendarNotificacoes?: (lembretes: LembreteItem[]) => void
 }
 
 function getHojeLocalKey(): string {
-  const d = new Date()
-  const y = d.getFullYear()
-  const m = String(d.getMonth() + 1).padStart(2, '0')
-  const dia = String(d.getDate()).padStart(2, '0')
-  return `${y}-${m}-${dia}`
+  return toLocalDateKey(new Date())
 }
 
 function getEmojiTitulo(titulo: string): string {
@@ -24,7 +26,7 @@ function getEmojiTitulo(titulo: string): string {
   if (t.includes('vitamina') || t.includes('d')) return '💊'
   if (t.includes('sol') || t.includes('banho de sol')) return '🌞'
   if (t.includes('banho') || t.includes('higiene')) return '🧴'
-  if (t.includes('remedio') || t.includes('remédio')) return '🩺'
+  if (t.includes('remedio') || t.includes('remédio') || t.includes('paracetamol') || t.includes('dipirona')) return '💊'
   if (t.includes('ordenha') || t.includes('leite')) return '🥛'
   return '⏰'
 }
@@ -38,20 +40,9 @@ function formatarHora(dataHoraIso: string): string {
   }
 }
 
-const STORAGE_DATAS_KEY = 'mariana_lembretes_datas_conclusao'
-
-function lerDatasConclusao(): Record<string, string> {
-  try {
-    const raw = localStorage.getItem(STORAGE_DATAS_KEY)
-    return raw ? JSON.parse(raw) : {}
-  } catch {
-    return {}
-  }
-}
-
 export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCardHomeProps) {
   const { bebeAtivo } = useBebe()
-  const { user } = useAuth()
+  const { user, perfil } = useAuth()
   const [lembretes, setLembretes] = useState<LembreteItem[]>([])
   const [loading, setLoading] = useState(true)
   const [modalAberto, setModalAberto] = useState(false)
@@ -59,13 +50,11 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
 
   // Data local do dia atual (YYYY-MM-DD)
   const [hojeKey, setHojeKey] = useState<string>(getHojeLocalKey)
-  // Mapeamento: { [lembreteId]: 'YYYY-MM-DD' da última conclusão }
-  const [datasConclusao, setDatasConclusao] = useState<Record<string, string>>(lerDatasConclusao)
 
   // Controle de expansão dos itens concluídos
   const [mostrarConcluidos, setMostrarConcluidos] = useState(false)
 
-  // Referência estável para onAgendarNotificacoes para evitar re-renderizações e loops
+  // Referência estável para onAgendarNotificacoes para evitar loops
   const onAgendarRef = useRef(onAgendarNotificacoes)
   useEffect(() => {
     onAgendarRef.current = onAgendarNotificacoes
@@ -75,14 +64,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
   useEffect(() => {
     const checarViradaDia = () => {
       const novaData = getHojeLocalKey()
-      setHojeKey((antiga) => {
-        if (antiga !== novaData) {
-          // Virou o dia! Recarrega datas
-          setDatasConclusao(lerDatasConclusao())
-          return novaData
-        }
-        return antiga
-      })
+      setHojeKey((antiga) => (antiga !== novaData ? novaData : antiga))
     }
 
     document.addEventListener('visibilitychange', checarViradaDia)
@@ -95,26 +77,6 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
       clearInterval(interval)
     }
   }, [])
-
-  const alternarConclusao = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation()
-    const estaFeitoHoje = datasConclusao[id] === hojeKey
-
-    setDatasConclusao((prev) => {
-      const proximo = { ...prev }
-      if (estaFeitoHoje) {
-        delete proximo[id] // desmarca
-      } else {
-        proximo[id] = hojeKey // marca como feito hoje
-      }
-      try {
-        localStorage.setItem(STORAGE_DATAS_KEY, JSON.stringify(proximo))
-      } catch {
-        /* silencioso */
-      }
-      return proximo
-    })
-  }
 
   const buscarLembretes = useCallback(async (silencioso = false) => {
     if (!bebeAtivo) return
@@ -147,6 +109,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
     buscarLembretes(true)
   }, [buscarLembretes])
 
+  // Escuta alterações em tempo real no Supabase da tabela lembretes
   useRealtimeSync({
     bebeId: bebeAtivo?.id,
     tabelas: ['lembretes'],
@@ -154,9 +117,46 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
     onChange: handleRealtimeChange,
   })
 
+  // Alterna status de conclusão salvando no banco para ambos os pais verem em tempo real
+  const alternarConclusao = async (l: LembreteItem, e: React.MouseEvent) => {
+    e.stopPropagation()
+    const info = extrairInfoConclusao(l, hojeKey)
+    const marcarComoFeito = !info.concluidoHoje
+
+    const agoraIso = new Date().toISOString()
+    const usuarioNome = perfil?.nome || user?.user_metadata?.nome || 'Responsável'
+
+    // Atualização otimista imediata na interface
+    setLembretes((prev) =>
+      prev.map((item) => {
+        if (item.id === l.id) {
+          const cleanDesc = limparDescricaoLembrete(item.descricao)
+          return {
+            ...item,
+            ultima_conclusao: marcarComoFeito ? agoraIso : null,
+            concluido_por_nome: marcarComoFeito ? usuarioNome : null,
+            descricao: marcarComoFeito
+              ? (cleanDesc ? `${cleanDesc}\n[CONCLUIDO:${agoraIso}:${usuarioNome}:${user?.id || ''}]` : `[CONCLUIDO:${agoraIso}:${usuarioNome}:${user?.id || ''}]`)
+              : (cleanDesc || null),
+          }
+        }
+        return item
+      })
+    )
+
+    // Persiste e sincroniza via Supabase Realtime
+    await alternarConclusaoLembrete({
+      lembrete: l,
+      marcarComoFeito,
+      usuarioNome,
+      usuarioId: user?.id,
+      hojeKey,
+    })
+  }
+
   // Divide entre pendentes para hoje e já concluídos hoje
-  const pendentes = lembretes.filter((l) => datasConclusao[l.id] !== hojeKey)
-  const concluidos = lembretes.filter((l) => datasConclusao[l.id] === hojeKey)
+  const pendentes = lembretes.filter((l) => !extrairInfoConclusao(l, hojeKey).concluidoHoje)
+  const concluidos = lembretes.filter((l) => extrairInfoConclusao(l, hojeKey).concluidoHoje)
 
   return (
     <div className="napper-lembretes-card">
@@ -225,6 +225,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
             {pendentes.map((l) => {
               const horaFormatada = formatarHora(l.data_hora)
               const emoji = getEmojiTitulo(l.titulo)
+              const descLimpa = limparDescricaoLembrete(l.descricao)
 
               return (
                 <motion.div
@@ -244,7 +245,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
                   <button
                     type="button"
                     className="lembrete-checkbox"
-                    onClick={(e) => alternarConclusao(l.id, e)}
+                    onClick={(e) => alternarConclusao(l, e)}
                     aria-label="Marcar como feito"
                     title="Marcar como feito hoje"
                   >
@@ -264,8 +265,8 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
                       {l.recorrencia === 'diaria' && (
                         <span className="lembrete-rec-tag">Todo dia</span>
                       )}
-                      {l.descricao && (
-                        <span className="lembrete-nota-preview">• {l.descricao}</span>
+                      {descLimpa && (
+                        <span className="lembrete-nota-preview">• {descLimpa}</span>
                       )}
                     </div>
                   </div>
@@ -311,6 +312,8 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
                     {concluidos.map((l) => {
                       const horaFormatada = formatarHora(l.data_hora)
                       const emoji = getEmojiTitulo(l.titulo)
+                      const info = extrairInfoConclusao(l, hojeKey)
+                      const descLimpa = limparDescricaoLembrete(l.descricao)
 
                       return (
                         <div
@@ -324,7 +327,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
                           <button
                             type="button"
                             className="lembrete-checkbox lembrete-checkbox-checked"
-                            onClick={(e) => alternarConclusao(l.id, e)}
+                            onClick={(e) => alternarConclusao(l, e)}
                             title="Desmarcar"
                           >
                             <CheckCircle2 size={20} />
@@ -345,10 +348,16 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
                               {l.recorrencia === 'diaria' && (
                                 <span className="lembrete-rec-tag">Todo dia</span>
                               )}
+                              {descLimpa && (
+                                <span className="lembrete-nota-preview">• {descLimpa}</span>
+                              )}
                             </div>
                           </div>
 
-                          <span className="lembrete-badge-feito">Feito hoje ✓</span>
+                          <span className="lembrete-badge-feito">
+                            {info.horaFormatada ? `Feito às ${info.horaFormatada}` : 'Feito hoje'}
+                            {info.concluidoPorNome ? ` por ${info.concluidoPorNome}` : ''} ✓
+                          </span>
                         </div>
                       )
                     })}

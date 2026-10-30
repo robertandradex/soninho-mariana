@@ -45,7 +45,7 @@ export interface RegistroSono {
 export interface RegistroAmamentacao {
   id: string
   bebe_id: string
-  tipo: 'peito' | 'mamadeira'
+  tipo: 'peito' | 'mamadeira' | 'solidos'
   lado: 'esquerdo' | 'direito' | 'ambos' | null
   duracao_min: number | null
   volume_ml: number | null

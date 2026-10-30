@@ -10,8 +10,11 @@ import RegistroModal from '../components/RegistroModal'
 import MedidaModal from '../components/MedidaModal'
 import ConsultaModal from '../components/ConsultaModal'
 import DocumentoViewerModal from '../components/DocumentoViewerModal'
+import TemperaturaModal from '../components/TemperaturaModal'
+import MedicamentoModal from '../components/MedicamentoModal'
 import { buscarMedidas, type RegistroMedida } from '../lib/medidasService'
 import { buscarConsultas, excluirConsulta, TIPOS_CONSULTA_CONFIG, type RegistroConsulta, type TipoConsulta } from '../lib/consultasService'
+import { buscarTemperaturas, buscarMedicamentos, classificarTemperatura, type RegistroTemperatura, type RegistroMedicamento } from '../lib/saudeService'
 import type { TipoModal } from '../components/RegistroModal'
 import { Pencil, RefreshCw, Clock, User, Plus, Paperclip, Stethoscope, Trash2, Eye, FileText } from 'lucide-react'
 import { useCuidadores } from '../hooks/useCuidadores'
@@ -70,16 +73,20 @@ export default function HistoricoPage() {
   const [, setRegistrosOrdenha] = useState<RegistroOrdenha[]>([])
   const [registrosMedidas, setRegistrosMedidas] = useState<RegistroMedida[]>([])
   const [registrosConsultas, setRegistrosConsultas] = useState<RegistroConsulta[]>([])
+  const [registrosTemperaturas, setRegistrosTemperaturas] = useState<RegistroTemperatura[]>([])
+  const [registrosMedicamentos, setRegistrosMedicamentos] = useState<RegistroMedicamento[]>([])
   const [loading, setLoading] = useState(true)
   const [modalConfig, setModalConfig] = useState<TipoModal | null>(null)
   const [medidaModalParaEditar, setMedidaModalParaEditar] = useState<RegistroMedida | null>(null)
   const [consultaModalParaEditar, setConsultaModalParaEditar] = useState<RegistroConsulta | null>(null)
   const [consultaModalCriarAberto, setConsultaModalCriarAberto] = useState(false)
+  const [temperaturaModalParaEditar, setTemperaturaModalParaEditar] = useState<RegistroTemperatura | null>(null)
+  const [medicamentoModalParaEditar, setMedicamentoModalParaEditar] = useState<RegistroMedicamento | null>(null)
   const [documentoParaVisualizar, setDocumentoParaVisualizar] = useState<any | null>(null)
   const [avisandoSync, setAvisandoSync] = useState(false)
 
   // Sub-filtro para a aba de registros detalhados
-  const [filtroCategoria, setFiltroCategoria] = useState<'todos' | 'sono' | 'alim' | 'fralda' | 'medida' | 'consulta'>('todos')
+  const [filtroCategoria, setFiltroCategoria] = useState<'todos' | 'sono' | 'alim' | 'fralda' | 'saude' | 'medida' | 'consulta'>('todos')
 
   // Carrega todos os registros
   const buscarDados = useCallback(async () => {
@@ -146,6 +153,12 @@ export default function HistoricoPage() {
     const cons = await buscarConsultas(bebeAtivo.id)
     setRegistrosConsultas(cons)
 
+    // 7. Saúde (Temperaturas e Medicamentos)
+    const temps = await buscarTemperaturas(bebeAtivo.id)
+    setRegistrosTemperaturas(temps)
+    const medsSaude = await buscarMedicamentos(bebeAtivo.id)
+    setRegistrosMedicamentos(medsSaude)
+
     setLoading(false)
   }, [bebeAtivo, diasFiltro])
 
@@ -156,7 +169,7 @@ export default function HistoricoPage() {
   // Sincronização em tempo real quando o parceiro adicionar/editar
   useRealtimeSync({
     bebeId: bebeAtivo?.id,
-    tabelas: ['sono', 'amamentacao', 'fraldas', 'ordenha', 'medidas', 'consultas'],
+    tabelas: ['sono', 'amamentacao', 'fraldas', 'ordenha', 'medidas', 'consultas', 'temperaturas', 'medicamentos'],
     onChange: () => {
       setAvisandoSync(true)
       buscarDados()
@@ -331,7 +344,7 @@ export default function HistoricoPage() {
   // -------------------------------------------------------------------------
   type EventoHistorico = {
     id: string
-    categoria: 'sono' | 'amamentacao' | 'fralda' | 'medida' | 'consulta'
+    categoria: 'sono' | 'amamentacao' | 'fralda' | 'medida' | 'consulta' | 'temperatura' | 'medicamento'
     horario: string
     titulo: string
     subtitulo: string
@@ -403,6 +416,37 @@ export default function HistoricoPage() {
 
     if (filtroCategoria === 'todos' || filtroCategoria === 'alim') {
       registrosAlim.forEach((a) => {
+        const infoAutor = obterInfoAutor(a.registrado_por)
+
+        if (a.tipo === 'solidos') {
+          const partes = (a.origem || '').split(':')
+          const subRefeicao = partes[1] || 'comidinha'
+          const subAceite = partes[2] || ''
+          const subNota = partes.slice(3).join(':') || ''
+          const labelRefeicao = subRefeicao === 'frutas' ? 'Papinha Doce (Frutas)' : subRefeicao === 'salgada' ? 'Papinha Salgada' : subRefeicao === 'blw' ? 'BLW / Pedaços' : 'Lanchinho'
+          const labelAceite = subAceite === 'tudo' ? 'Comeu tudo 😋' : subAceite === 'boa_parte' ? 'Boa parte 🙂' : subAceite === 'pouco' ? 'Pouco 😐' : subAceite === 'recusou' ? 'Recusou 🥺' : ''
+
+          lista.push({
+            id: a.id,
+            categoria: 'amamentacao',
+            horario: a.horario,
+            titulo: `Sólidos • ${labelRefeicao}`,
+            subtitulo: [labelAceite, subNota].filter(Boolean).join(' • ') || 'Alimentação Sólida',
+            horarioFormatado: formatHora(a.horario),
+            duracaoStr: labelAceite || '🥣 Papinha',
+            tags: ['🥣 Sólidos', labelRefeicao].filter(Boolean),
+            observacao: subNota || undefined,
+            icone: '🥣',
+            iconClass: 'historico-card-icon-alim-mamadeira',
+            cardClass: 'historico-card-alim',
+            metricClass: 'historico-metric-alim',
+            registroOriginal: a,
+            autor: infoAutor.textoBadge,
+            ehVoce: infoAutor.ehVoce,
+          })
+          return
+        }
+
         const tags: string[] = []
         if (a.tipo === 'peito') {
           if (a.lado) tags.push(`Lado ${a.lado}`)
@@ -416,8 +460,6 @@ export default function HistoricoPage() {
         } else {
           duracaoStr = a.volume_ml ? `${a.volume_ml} ml` : 'Mamadeira'
         }
-
-        const infoAutor = obterInfoAutor(a.registrado_por)
 
         lista.push({
           id: a.id,
@@ -542,9 +584,70 @@ export default function HistoricoPage() {
       })
     }
 
+    if (filtroCategoria === 'todos' || filtroCategoria === 'saude') {
+      registrosTemperaturas.forEach((t) => {
+        const d = new Date(t.horario)
+        if (d.getTime() < corte.getTime() && filtroCategoria !== 'saude') return
+
+        const status = classificarTemperatura(t.temperatura)
+        const tags: string[] = [status.label, t.metodo ? `Medição ${t.metodo}` : 'Axilar']
+        if (t.medicamento_administrado) tags.push(`💊 ${t.medicamento_administrado}`)
+
+        const infoAutor = t.registrado_por ? obterInfoAutor(t.registrado_por) : null
+
+        lista.push({
+          id: t.id,
+          categoria: 'temperatura',
+          horario: t.horario,
+          titulo: `Temperatura • ${t.temperatura.toFixed(1)}°C`,
+          subtitulo: t.observacao || status.descricao,
+          horarioFormatado: `${new Date(t.horario).toLocaleDateString('pt-BR')} às ${formatHora(t.horario)}`,
+          duracaoStr: `${t.temperatura.toFixed(1)}°C`,
+          tags,
+          observacao: t.observacao,
+          icone: '🌡️',
+          iconClass: 'historico-card-icon-emergencia',
+          cardClass: 'historico-card-emergencia',
+          metricClass: 'historico-metric-emergencia',
+          registroOriginal: t,
+          autor: infoAutor?.textoBadge,
+          ehVoce: infoAutor?.ehVoce,
+        })
+      })
+
+      registrosMedicamentos.forEach((m) => {
+        const d = new Date(m.horario)
+        if (d.getTime() < corte.getTime() && filtroCategoria !== 'saude') return
+
+        const tags: string[] = [m.dosagem, m.via ? `Via ${m.via}` : 'Oral']
+        if (m.motivo) tags.push(m.motivo)
+
+        const infoAutor = m.registrado_por ? obterInfoAutor(m.registrado_por) : null
+
+        lista.push({
+          id: m.id,
+          categoria: 'medicamento',
+          horario: m.horario,
+          titulo: `Medicamento • ${m.nome}`,
+          subtitulo: [m.dosagem, m.motivo, m.observacao].filter(Boolean).join(' • ') || 'Dose administrada',
+          horarioFormatado: `${new Date(m.horario).toLocaleDateString('pt-BR')} às ${formatHora(m.horario)}`,
+          duracaoStr: m.dosagem,
+          tags,
+          observacao: m.observacao,
+          icone: '💊',
+          iconClass: 'historico-card-icon-consulta',
+          cardClass: 'historico-card-consulta',
+          metricClass: 'historico-metric-consulta',
+          registroOriginal: m,
+          autor: infoAutor?.textoBadge,
+          ehVoce: infoAutor?.ehVoce,
+        })
+      })
+    }
+
     lista.sort((a, b) => new Date(b.horario).getTime() - new Date(a.horario).getTime())
     return lista
-  }, [registrosSono, registrosAlim, registrosFralda, registrosMedidas, registrosConsultas, filtroCategoria, diasFiltro, obterInfoAutor])
+  }, [registrosSono, registrosAlim, registrosFralda, registrosMedidas, registrosConsultas, registrosTemperaturas, registrosMedicamentos, filtroCategoria, diasFiltro, obterInfoAutor])
 
   const gruposPorDia = useMemo(() => {
     const grupos: Record<string, { diaFormatado: string; eventos: EventoHistorico[] }> = {}
@@ -1131,10 +1234,11 @@ export default function HistoricoPage() {
                 {/* Filtro rápido por tipo de registro com contador dinâmico */}
                 <div className="historico-filter-chips">
                   {[
-                    { id: 'todos', label: 'Todos', count: registrosSono.length + registrosAlim.length + registrosFralda.length + registrosMedidas.length + registrosConsultas.length },
+                    { id: 'todos', label: 'Todos', count: registrosSono.length + registrosAlim.length + registrosFralda.length + registrosMedidas.length + registrosConsultas.length + registrosTemperaturas.length + registrosMedicamentos.length },
                     { id: 'sono', label: '💤 Sono', count: registrosSono.length },
                     { id: 'alim', label: '🍼 Alimentação', count: registrosAlim.length },
                     { id: 'fralda', label: '🩲 Fraldas', count: registrosFralda.length },
+                    { id: 'saude', label: '💊 Saúde & Febre', count: registrosTemperaturas.length + registrosMedicamentos.length },
                     { id: 'medida', label: '📏 Medidas', count: registrosMedidas.length },
                     { id: 'consulta', label: '🩺 Consultas', count: registrosConsultas.length },
                   ].map((f) => (
@@ -1179,6 +1283,10 @@ export default function HistoricoPage() {
                                   setMedidaModalParaEditar(ev.registroOriginal)
                                 } else if (ev.categoria === 'consulta') {
                                   setConsultaModalParaEditar(ev.registroOriginal)
+                                } else if (ev.categoria === 'temperatura') {
+                                  setTemperaturaModalParaEditar(ev.registroOriginal)
+                                } else if (ev.categoria === 'medicamento') {
+                                  setMedicamentoModalParaEditar(ev.registroOriginal)
                                 } else {
                                   setModalConfig({ modo: 'editar', categoria: ev.categoria, registro: ev.registroOriginal })
                                 }
@@ -1330,6 +1438,36 @@ export default function HistoricoPage() {
           onFechar={() => setDocumentoParaVisualizar(null)}
         />
       )}
+
+      {/* Modal de Temperatura (Editar) */}
+      <AnimatePresence>
+        {temperaturaModalParaEditar && (
+          <TemperaturaModal
+            temperaturaEdicao={temperaturaModalParaEditar}
+            onFechar={() => setTemperaturaModalParaEditar(null)}
+            onSalvo={() => {
+              setTemperaturaModalParaEditar(null)
+              buscarDados()
+              recarregarBebe()
+            }}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Modal de Medicamento (Editar) */}
+      <AnimatePresence>
+        {medicamentoModalParaEditar && (
+          <MedicamentoModal
+            medicamentoEdicao={medicamentoModalParaEditar}
+            onFechar={() => setMedicamentoModalParaEditar(null)}
+            onSalvo={() => {
+              setMedicamentoModalParaEditar(null)
+              buscarDados()
+              recarregarBebe()
+            }}
+          />
+        )}
+      </AnimatePresence>
 
       {/* Barra Inferior com Central FAB (+) */}
       <BottomNav />

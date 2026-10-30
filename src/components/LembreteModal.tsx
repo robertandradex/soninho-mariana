@@ -5,6 +5,8 @@ import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 
+import { limparDescricaoLembrete } from '../lib/lembretesService'
+
 export interface LembreteItem {
   id: string
   bebe_id: string
@@ -14,6 +16,8 @@ export interface LembreteItem {
   recorrencia: 'nenhuma' | 'diaria' | 'semanal' | 'mensal'
   ativo: boolean
   registrado_por?: string
+  ultima_conclusao?: string | null
+  concluido_por_nome?: string | null
 }
 
 interface LembreteModalProps {
@@ -48,7 +52,7 @@ export default function LembreteModal({ onFechar, onSalvo, lembreteEdicao }: Lem
     return 'diaria'
   })
 
-  const [descricao, setDescricao] = useState(() => lembreteEdicao?.descricao || '')
+  const [descricao, setDescricao] = useState(() => limparDescricaoLembrete(lembreteEdicao?.descricao))
   const [salvando, setSalvando] = useState(false)
   const [sucesso, setSucesso] = useState(false)
 
