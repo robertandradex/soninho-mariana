@@ -124,17 +124,18 @@ export default function HomePage() {
       .maybeSingle()
     if (alim) setUltimaAlim(alim)
 
-    // Busca os sonos dos últimos 7 dias para alimentar o algoritmo adaptativo da Mariana
-    const corteSeteDias = new Date()
-    corteSeteDias.setDate(corteSeteDias.getDate() - 7)
+    // Busca os sonos dos últimos 14 dias para alimentar o algoritmo adaptativo da Mariana
+    // (sonecas + blocos da noite precisam de mais histórico para um padrão confiável)
+    const corteQuinzeDias = new Date()
+    corteQuinzeDias.setDate(corteQuinzeDias.getDate() - 14)
     const { data: sonos } = await supabase
       .from('sono')
       .select('*')
       .eq('bebe_id', bebeAtivo.id)
-      .gte('inicio', corteSeteDias.toISOString())
+      .gte('inicio', corteQuinzeDias.toISOString())
       .not('fim', 'is', null)
       .order('inicio', { ascending: false })
-      .limit(30)
+      .limit(150)
     if (sonos) setHistoricoSonos(sonos)
   }, [bebeAtivo])
 

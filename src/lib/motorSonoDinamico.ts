@@ -102,8 +102,150 @@ function obterNomeCiclo(data: Date, tipo: 'soneca' | 'noite'): string {
   return 'Sonequinha'
 }
 
+export interface PadraoPessoal {
+  /** Duração típica de soneca (min) por período do dia: manhã / meio-dia / tarde */
+  sonecaPorSlot: Record<'manha' | 'meio' | 'tarde', number | null>
+  sonecaGeral: number | null
+  /** Duração típica do 1º bloco da noite e dos blocos seguintes (min) */
+  noitePrimeiroBloco: number | null
+  noiteBlocosSeguintes: number | null
+  /** Janela de vigília típica por período em que ela acordou */
+  janelaPorSlot: Record<'manha' | 'meio' | 'tarde', number | null>
+  qtdSonecas: number
+  qtdNoite: number
+}
+
+type Slot = 'manha' | 'meio' | 'tarde'
+
+function slotDoHorario(d: Date): Slot {
+  const h = d.getHours() + d.getMinutes() / 60
+  if (h < 11) return 'manha'
+  if (h < 15) return 'meio'
+  return 'tarde'
+}
+
+function ehSonoNoturno(s: RegistroSono): boolean {
+  const h = new Date(s.inicio).getHours()
+  return s.tipo === 'noite' || h >= 19 || h < 5
+}
+
+/** Mediana ponderada por recência (mais recente pesa mais). valores[0] = mais antigo. */
+function medianaRecente(valores: number[]): number | null {
+  if (valores.length === 0) return null
+  // Remove outliers (> 1.6x mediana simples) antes de ponderar
+  const ord = [...valores].sort((a, b) => a - b)
+  const med = ord[Math.floor(ord.length / 2)]
+  const filtrados = valores.filter((v) => v <= med * 1.6 && v >= med * 0.4)
+  const base = filtrados.length >= 2 ? filtrados : valores
+  // Média ponderada com peso crescente (último = maior)
+  let soma = 0
+  let pesos = 0
+  base.forEach((v, i) => {
+    const w = 1 + (i / Math.max(1, base.length - 1)) * 1.5
+    soma += v * w
+    pesos += w
+  })
+  return Math.round(soma / pesos)
+}
+
+export function aprenderPadraoPessoal(historicoSonos?: RegistroSono[]): PadraoPessoal {
+  const vazio: PadraoPessoal = {
+    sonecaPorSlot: { manha: null, meio: null, tarde: null },
+    sonecaGeral: null,
+    noitePrimeiroBloco: null,
+    noiteBlocosSeguintes: null,
+    janelaPorSlot: { manha: null, meio: null, tarde: null },
+    qtdSonecas: 0,
+    qtdNoite: 0,
+  }
+  if (!historicoSonos || historicoSonos.length === 0) return vazio
+
+  const sonos = historicoSonos
+    .filter((s) => s.inicio && s.fim)
+    .sort((a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime())
+
+  const soneca: Record<Slot, number[]> = { manha: [], meio: [], tarde: [] }
+  const sonecaTodas: number[] = []
+  const noitePrimeiro: number[] = []
+  const noiteDemais: number[] = []
+  const janela: Record<Slot, number[]> = { manha: [], meio: [], tarde: [] }
+
+  let ultimaNoiteDia = ''
+  sonos.forEach((s, i) => {
+    const ini = new Date(s.inicio)
+    const fim = new Date(s.fim!)
+    const dur = Math.round((fim.getTime() - ini.getTime()) / 60_000)
+    if (dur < 10) return
+
+    if (ehSonoNoturno(s)) {
+      if (dur > 14 * 60) return
+      // "Dia da noite": noites que começam depois da meia-noite pertencem ao dia anterior
+      const ref = new Date(ini)
+      if (ref.getHours() < 12) ref.setDate(ref.getDate() - 1)
+      const chave = ref.toDateString()
+      if (chave !== ultimaNoiteDia) {
+        noitePrimeiro.push(dur)
+        ultimaNoiteDia = chave
+      } else {
+        noiteDemais.push(dur)
+      }
+    } else if (dur <= 200) {
+      soneca[slotDoHorario(ini)].push(dur)
+      sonecaTodas.push(dur)
+    }
+
+    // Janela de vigília: do fim deste sono até o início do próximo (somente diurno)
+    const prox = sonos[i + 1]
+    if (prox && !ehSonoNoturno(prox) && fim.getHours() >= 5 && fim.getHours() < 19) {
+      const j = Math.round((new Date(prox.inicio).getTime() - fim.getTime()) / 60_000)
+      if (j >= 25 && j <= 210) janela[slotDoHorario(fim)].push(j)
+    }
+  })
+
+  return {
+    sonecaPorSlot: {
+      manha: soneca.manha.length >= 2 ? medianaRecente(soneca.manha) : null,
+      meio: soneca.meio.length >= 2 ? medianaRecente(soneca.meio) : null,
+      tarde: soneca.tarde.length >= 2 ? medianaRecente(soneca.tarde) : null,
+    },
+    sonecaGeral: sonecaTodas.length >= 2 ? medianaRecente(sonecaTodas) : null,
+    noitePrimeiroBloco: noitePrimeiro.length >= 2 ? medianaRecente(noitePrimeiro) : null,
+    noiteBlocosSeguintes: noiteDemais.length >= 2 ? medianaRecente(noiteDemais) : null,
+    janelaPorSlot: {
+      manha: janela.manha.length >= 2 ? medianaRecente(janela.manha) : null,
+      meio: janela.meio.length >= 2 ? medianaRecente(janela.meio) : null,
+      tarde: janela.tarde.length >= 2 ? medianaRecente(janela.tarde) : null,
+    },
+    qtdSonecas: sonecaTodas.length,
+    qtdNoite: noitePrimeiro.length + noiteDemais.length,
+  }
+}
+
+/** Duração esperada do sono em andamento, usando o padrão pessoal. */
+function duracaoEsperadaSono(params: {
+  inicio: Date
+  padrao: PadraoPessoal
+  idadeSemanas: number
+  sonoEstimadoBase: number
+}): number {
+  const { inicio, padrao, idadeSemanas, sonoEstimadoBase } = params
+  const h = inicio.getHours()
+  const noite = h >= 19 || h < 5
+  if (noite) {
+    const primeiro = h >= 18 // começa à noite: 1º bloco
+    // Padrões de referência por idade quando não há histórico
+    const refPrimeiro = idadeSemanas <= 8 ? 180 : idadeSemanas <= 16 ? 270 : 360
+    const refDemais = idadeSemanas <= 8 ? 120 : idadeSemanas <= 16 ? 150 : 210
+    const pessoal = primeiro ? padrao.noitePrimeiroBloco : padrao.noiteBlocosSeguintes
+    return pessoal ?? (primeiro ? refPrimeiro : refDemais)
+  }
+  return padrao.sonecaPorSlot[slotDoHorario(inicio)] ?? padrao.sonecaGeral ?? sonoEstimadoBase
+}
+
 /**
  * Calibra a janela ideal adaptativa cruzando:
+ * 0. Padrão REAL aprendido (mediana ponderada por recência, por período do dia).
+ *    Quando há dados suficientes, ele domina e os multiplicadores genéricos são ignorados.
  * 1. Linha de base médica da idade (SBP / AAP)
  * 2. Média real das janelas de vigília e duração de sonos da Mariana (últimos dias)
  * 3. Duração da soneca anterior (soneca curta acelera cansaço; longa estende)
@@ -113,12 +255,13 @@ function calibrarJanelaAdaptativa(params: {
   idadeSemanas: number
   ultimoSono: RegistroSono | null
   historicoSonos?: RegistroSono[]
+  padrao: PadraoPessoal
   agora: Date
 }): {
   janelaCalibrada: JanelaVigiliaFaixa
   calibracaoInfo: CalibracaoInfo
 } {
-  const { idadeSemanas, ultimoSono, historicoSonos, agora } = params
+  const { idadeSemanas, ultimoSono, historicoSonos, padrao, agora } = params
   const baseline = obterJanelaVigilia(idadeSemanas)
 
   let ideal = baseline.ideal
@@ -127,8 +270,21 @@ function calibrarJanelaAdaptativa(params: {
   let calibradoComHistorico = false
   let qtdRegistros = 0
 
-  // 1. Média Pessoal da Mariana (se houver histórico de 2+ sonos nos últimos dias)
-  if (historicoSonos && historicoSonos.length >= 2) {
+  // 0. Padrão real por período do dia em que ela acordou (domina quando existe)
+  const refAcordou = ultimoSono?.fim ? new Date(ultimoSono.fim) : agora
+  const janelaPessoalSlot = padrao.janelaPorSlot[slotDoHorario(refAcordou)]
+  let usouPadraoPorSlot = false
+  if (janelaPessoalSlot !== null) {
+    const blended = Math.round(janelaPessoalSlot * 0.85 + baseline.ideal * 0.15)
+    ideal = Math.min(Math.round(baseline.max * 1.4), Math.max(Math.round(baseline.min * 0.7), blended))
+    usouPadraoPorSlot = true
+    calibradoComHistorico = true
+    qtdRegistros = padrao.qtdSonecas
+    motivoAjuste = `Padrão real da Mariana nesse horário (~${janelaPessoalSlot} min acordada)`
+  }
+
+  // 1. Média Pessoal geral (fallback quando não há padrão por período)
+  if (!usouPadraoPorSlot && historicoSonos && historicoSonos.length >= 2) {
     const sonosValidos = [...historicoSonos]
       .filter((s) => s.inicio && s.fim)
       .sort((a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime())
@@ -180,9 +336,11 @@ function calibrarJanelaAdaptativa(params: {
     }
   }
 
-  // 2. Ajuste Pelo Período Circadiano do Dia
+  // 2. Ajuste Pelo Período Circadiano do Dia (somente sem padrão real: o padrão já embute isso)
   const hora = agora.getHours()
-  if (hora >= 6 && hora < 10) {
+  if (usouPadraoPorSlot) {
+    // sem multiplicador genérico
+  } else if (hora >= 6 && hora < 10) {
     // Primeira janela da manhã: bebês cansam mais rápido após o despertar matinal
     ideal = Math.max(baseline.min, Math.round(ideal * 0.9))
     motivoAjuste = 'Janela matinal (~10% mais curta)'
@@ -204,11 +362,11 @@ function calibrarJanelaAdaptativa(params: {
 
     if (duracaoUltimoMin > 0 && duracaoUltimoMin <= 35) {
       // Soneca curta: cansaço residual não aliviado, janela menor
-      ideal = Math.max(baseline.min - 5, ideal - 10)
+      ideal = Math.max(baseline.min - 5, ideal - (usouPadraoPorSlot ? 5 : 10))
       motivoAjuste = `Soneca anterior foi rápida (${duracaoUltimoMin}m) · Mariana vai cansar mais cedo`
     } else if (duracaoUltimoMin >= 95) {
       // Soneca longa: corpo totalmente restaurado
-      ideal = Math.min(baseline.max, ideal + 8)
+      ideal = Math.min(Math.round(baseline.max * 1.4), ideal + (usouPadraoPorSlot ? 4 : 8))
       motivoAjuste = `Soneca anterior foi profunda (${Math.round(duracaoUltimoMin / 60)}h) · Bateria cheia`
     }
   }
@@ -249,11 +407,15 @@ export function calcularPrevisaoDinamica(params: {
 
   const ehRecemNascido = idadeSemanas <= 10
 
+  // Padrão real aprendido do histórico (sonecas por período, blocos da noite, janelas)
+  const padrao = aprenderPadraoPessoal(params.historicoSonos)
+
   // Calibração adaptativa com histórico real + biologia circadiana + última soneca
   const { janelaCalibrada: janela, calibracaoInfo } = calibrarJanelaAdaptativa({
     idadeSemanas,
     ultimoSono: params.ultimoSono,
     historicoSonos: params.historicoSonos,
+    padrao,
     agora,
   })
 
@@ -365,8 +527,17 @@ export function calcularPrevisaoDinamica(params: {
   if (dormindo) {
     labelChip = 'Previsão Acordar'
     iconeChip = ehNoite ? '🌙' : '☀️'
-    const duracaoEsperada = ehNoite ? 120 : janela.sonoEstimadoCicloMin
-    const horaPrevistaAcordar = new Date(new Date(params.sonoAtual!.inicio).getTime() + duracaoEsperada * 60_000)
+    const duracaoEsperada = duracaoEsperadaSono({
+      inicio: new Date(params.sonoAtual!.inicio),
+      padrao,
+      idadeSemanas,
+      sonoEstimadoBase: janela.sonoEstimadoCicloMin,
+    })
+    let horaPrevistaAcordar = new Date(new Date(params.sonoAtual!.inicio).getTime() + duracaoEsperada * 60_000)
+    // Se já passou do esperado, nunca mostra horário no passado
+    if (horaPrevistaAcordar.getTime() < agora.getTime()) {
+      horaPrevistaAcordar = new Date(agora.getTime() + 10 * 60_000)
+    }
     valorChip = `~${horaPrevistaAcordar.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
   } else if (minutosAcordada >= janela.ideal) {
     labelChip = 'Hora de Ninar'
@@ -391,7 +562,12 @@ export function calcularPrevisaoDinamica(params: {
   // parte de AGORA + 5 minutos (tempo de ninar e adormecer).
   let cursorTempo: Date
   if (dormindo) {
-    const duracaoEsperada = ehNoite ? 120 : janela.sonoEstimadoCicloMin
+    const duracaoEsperada = duracaoEsperadaSono({
+      inicio: new Date(params.sonoAtual!.inicio),
+      padrao,
+      idadeSemanas,
+      sonoEstimadoBase: janela.sonoEstimadoCicloMin,
+    })
     const previsaoFim = new Date(new Date(params.sonoAtual!.inicio).getTime() + duracaoEsperada * 60_000)
     cursorTempo = previsaoFim.getTime() > agora.getTime()
       ? previsaoFim
@@ -405,10 +581,13 @@ export function calcularPrevisaoDinamica(params: {
 
   for (let i = 1; i <= 3; i++) {
     const horaC = cursorTempo.getHours()
-    const ehCicloNoite = horaC >= 20 || horaC < 6
-    const duracaoSonoMin = ehCicloNoite
-      ? (ehRecemNascido ? 120 : 180)
-      : janela.sonoEstimadoCicloMin
+    const ehCicloNoite = horaC >= 19 || horaC < 5
+    const duracaoSonoMin = duracaoEsperadaSono({
+      inicio: cursorTempo,
+      padrao,
+      idadeSemanas,
+      sonoEstimadoBase: janela.sonoEstimadoCicloMin,
+    })
 
     const fimSono = new Date(cursorTempo.getTime() + duracaoSonoMin * 60_000)
 
@@ -429,8 +608,9 @@ export function calcularPrevisaoDinamica(params: {
       icone: ehCicloNoite ? '🌙' : '⛅',
     })
 
-    // Próxima vigília após acordar
-    cursorTempo = new Date(fimSono.getTime() + janela.ideal * 60_000)
+    // Próxima vigília após acordar (usa a janela real daquele período do dia, se conhecida)
+    const janelaProx = padrao.janelaPorSlot[slotDoHorario(fimSono)] ?? janela.ideal
+    cursorTempo = new Date(fimSono.getTime() + janelaProx * 60_000)
   }
 
   // 6. Timeline compatível para os arcos do CircadianClock
