@@ -11,6 +11,9 @@ import LembretesCardHome from '../components/LembretesCardHome'
 import AcoesMaisAcessadas from '../components/AcoesMaisAcessadas'
 import SweetSpotCard from '../components/SweetSpotCard'
 import { calcularPrevisaoDinamica } from '../lib/motorSonoDinamico'
+import { preverProximaMamada } from '../lib/motorFome'
+import { planejarDia } from '../lib/motorPlanoDia'
+import PlanoDoDiaCard from '../components/PlanoDoDiaCard'
 import BottomNav from '../components/BottomNav'
 import { useNotificacoes } from '../hooks/useNotificacoes'
 import { usePushSubscription } from '../hooks/usePushSubscription'
@@ -53,6 +56,7 @@ export default function HomePage() {
   const autorAlim = ultimaAlim?.registrado_por ? obterInfoAutor(ultimaAlim.registrado_por) : null
 
   const [historicoSonos, setHistoricoSonos] = useState<RegistroSono[]>([])
+  const [historicoMamadas, setHistoricoMamadas] = useState<RegistroAmamentacao[]>([])
 
   const [tick, setTick] = useState(0)
 
@@ -72,6 +76,27 @@ export default function HomePage() {
       historicoSonos,
     })
   }, [bebeAtivo, sonoAtual, ultimoSono, historicoSonos, tick])
+
+  // Previsão de fome (intervalo real entre mamadas) e plano do dia (sonecas + hora de dormir + mamadas)
+  const previsaoFome = useMemo(() => {
+    if (!bebeAtivo) return null
+    return preverProximaMamada({
+      mamadas: historicoMamadas,
+      idadeSemanas: previsaoDinamica.idadeSemanas,
+    })
+  }, [bebeAtivo, historicoMamadas, previsaoDinamica.idadeSemanas, tick])
+
+  const planoDoDia = useMemo(() => {
+    if (!bebeAtivo) return null
+    return planejarDia({
+      idadeSemanas: previsaoDinamica.idadeSemanas,
+      sonoAtual,
+      ultimoSono,
+      historicoSonos,
+      previsao: previsaoDinamica,
+      fome: previsaoFome,
+    })
+  }, [bebeAtivo, sonoAtual, ultimoSono, historicoSonos, previsaoDinamica, previsaoFome])
 
   // Atualiza contadores a cada 30 segundos
   useEffect(() => {
@@ -98,45 +123,50 @@ export default function HomePage() {
     }
   }, [bebeAtivo, agendarSoneca])
 
-  // Carrega última fralda, última mamada e histórico de sonos recentes para calibrar o SweetSpot
+  // Carrega última fralda, mamadas e sonos recentes (em paralelo) para calibrar previsões
   const carregarStatusRecente = useCallback(async () => {
     if (!bebeAtivo) return
 
     const ateAgora = new Date(Date.now() + 60_000).toISOString()
 
-    const { data: fralda } = await supabase
-      .from('fraldas')
-      .select('*')
-      .eq('bebe_id', bebeAtivo.id)
-      .lte('horario', ateAgora)
-      .order('horario', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    if (fralda) setUltimaFralda(fralda)
+    // Janela de 14 dias: aprende intervalo de fome e padrão de sono da bebê
+    const corte = new Date()
+    corte.setDate(corte.getDate() - 14)
+    const corteIso = corte.toISOString()
 
-    const { data: alim } = await supabase
-      .from('amamentacao')
-      .select('*')
-      .eq('bebe_id', bebeAtivo.id)
-      .lte('horario', ateAgora)
-      .order('horario', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-    if (alim) setUltimaAlim(alim)
+    const [fraldaRes, mamadasRes, sonosRes] = await Promise.all([
+      supabase
+        .from('fraldas')
+        .select('*')
+        .eq('bebe_id', bebeAtivo.id)
+        .lte('horario', ateAgora)
+        .order('horario', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('amamentacao')
+        .select('*')
+        .eq('bebe_id', bebeAtivo.id)
+        .gte('horario', corteIso)
+        .lte('horario', ateAgora)
+        .order('horario', { ascending: false })
+        .limit(300),
+      supabase
+        .from('sono')
+        .select('*')
+        .eq('bebe_id', bebeAtivo.id)
+        .gte('inicio', corteIso)
+        .not('fim', 'is', null)
+        .order('inicio', { ascending: false })
+        .limit(150),
+    ])
 
-    // Busca os sonos dos últimos 14 dias para alimentar o algoritmo adaptativo da Mariana
-    // (sonecas + blocos da noite precisam de mais histórico para um padrão confiável)
-    const corteQuinzeDias = new Date()
-    corteQuinzeDias.setDate(corteQuinzeDias.getDate() - 14)
-    const { data: sonos } = await supabase
-      .from('sono')
-      .select('*')
-      .eq('bebe_id', bebeAtivo.id)
-      .gte('inicio', corteQuinzeDias.toISOString())
-      .not('fim', 'is', null)
-      .order('inicio', { ascending: false })
-      .limit(150)
-    if (sonos) setHistoricoSonos(sonos)
+    if (fraldaRes.data) setUltimaFralda(fraldaRes.data)
+    if (mamadasRes.data) {
+      setHistoricoMamadas(mamadasRes.data)
+      if (mamadasRes.data.length > 0) setUltimaAlim(mamadasRes.data[0])
+    }
+    if (sonosRes.data) setHistoricoSonos(sonosRes.data)
   }, [bebeAtivo])
 
   useEffect(() => {
@@ -293,6 +323,9 @@ export default function HomePage() {
               <span className="napper-chip-val">
                 {ultimaAlim ? tempoDecorrido(ultimaAlim.horario) : 'Hoje'}
               </span>
+              {previsaoFome && (
+                <span className="napper-chip-sub-autor">próx. ~{previsaoFome.proximaHoraStr}</span>
+              )}
               {autorAlim && (
                 <span className="napper-chip-sub-autor">por {autorAlim.textoBadge}</span>
               )}
@@ -311,6 +344,9 @@ export default function HomePage() {
 
         {/* 6. SWEETSPOT & RITMO DE SONO ADAPTATIVO */}
         <SweetSpotCard previsao={previsaoDinamica} />
+
+        {/* 6.1 PREVISÕES DO DIA: SONECAS, HORA DE DORMIR E MAMADAS */}
+        {planoDoDia && <PlanoDoDiaCard plano={planoDoDia} fome={previsaoFome} />}
 
         {/* 7. LEMBRETES DIÁRIOS (HORÁRIO FIXO + CHECKLIST) */}
         <motion.div

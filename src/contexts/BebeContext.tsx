@@ -93,14 +93,26 @@ export function BebeProvider({ children }: { children: ReactNode }) {
 
   // Carrega o registro de sono ativo (fim === null) para o bebê ativo
   const carregarSonoAtual = useCallback(async (bebeId: string) => {
-    const { data: aberto } = await supabase
-      .from('sono')
-      .select('*')
-      .eq('bebe_id', bebeId)
-      .is('fim', null)
-      .order('inicio', { ascending: false })
-      .limit(1)
-      .maybeSingle()
+    const [abertoRes, fechadoRes] = await Promise.all([
+      supabase
+        .from('sono')
+        .select('*')
+        .eq('bebe_id', bebeId)
+        .is('fim', null)
+        .order('inicio', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+      supabase
+        .from('sono')
+        .select('*')
+        .eq('bebe_id', bebeId)
+        .not('fim', 'is', null)
+        .order('fim', { ascending: false })
+        .limit(1)
+        .maybeSingle(),
+    ])
+    const aberto = abertoRes.data
+    const fechado = fechadoRes.data
 
     setSonoAtual((prev) => {
       const proximo = aberto ?? null
@@ -109,16 +121,6 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       }
       return proximo
     })
-
-    const { data: fechado } = await supabase
-      .from('sono')
-      .select('*')
-      .eq('bebe_id', bebeId)
-      .not('fim', 'is', null)
-      .order('fim', { ascending: false })
-      .limit(1)
-      .maybeSingle()
-
     setUltimoSono((prev) => {
       const proximo = fechado ?? null
       if (prev?.id === proximo?.id && prev?.inicio === proximo?.inicio && prev?.fim === proximo?.fim) {

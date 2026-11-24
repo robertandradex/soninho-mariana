@@ -2,7 +2,7 @@
 import { cleanupOutdatedCaches, precacheAndRoute } from 'workbox-precaching'
 import { clientsClaim, skipWaiting } from 'workbox-core'
 import { registerRoute } from 'workbox-routing'
-import { NetworkFirst, CacheFirst } from 'workbox-strategies'
+import { CacheFirst } from 'workbox-strategies'
 
 declare const self: ServiceWorkerGlobalScope
 
@@ -12,15 +12,8 @@ cleanupOutdatedCaches()
 clientsClaim()
 skipWaiting()
 
-// ── Cache runtime: Supabase REST (NetworkFirst, 1h) ───────────
-registerRoute(
-  ({ url }) => url.hostname.includes('supabase.co') && url.pathname.includes('/rest/'),
-  new NetworkFirst({
-    cacheName: 'supabase-api',
-    networkTimeoutSeconds: 5,
-    plugins: [{ cacheWillUpdate: async ({ response }) => response?.status === 200 ? response : null }],
-  })
-)
+// Supabase REST não passa mais pelo service worker: ir direto à rede evita
+// esperas de até 5s no iOS e dados antigos (ex.: lembretes/medicamentos).
 
 // ── Cache runtime: Google Fonts (CacheFirst) ──────────────────
 registerRoute(

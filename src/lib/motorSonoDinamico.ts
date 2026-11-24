@@ -113,11 +113,17 @@ export interface PadraoPessoal {
   janelaPorSlot: Record<'manha' | 'meio' | 'tarde', number | null>
   qtdSonecas: number
   qtdNoite: number
+  /** Janela de vigília típica por posição no dia: [após acordar da noite, após 1ª soneca, 2ª, 3ª, 4ª+] */
+  janelaPorIndice: (number | null)[]
+  /** Horário típico de dormir à noite (minutos desde 00:00) */
+  horaDormirNoiteMin: number | null
+  /** Quantidade típica de sonecas por dia */
+  sonecasPorDia: number | null
 }
 
-type Slot = 'manha' | 'meio' | 'tarde'
+export type Slot = 'manha' | 'meio' | 'tarde'
 
-function slotDoHorario(d: Date): Slot {
+export function slotDoHorario(d: Date): Slot {
   const h = d.getHours() + d.getMinutes() / 60
   if (h < 11) return 'manha'
   if (h < 15) return 'meio'
@@ -157,6 +163,9 @@ export function aprenderPadraoPessoal(historicoSonos?: RegistroSono[]): PadraoPe
     janelaPorSlot: { manha: null, meio: null, tarde: null },
     qtdSonecas: 0,
     qtdNoite: 0,
+    janelaPorIndice: [null, null, null, null, null],
+    horaDormirNoiteMin: null,
+    sonecasPorDia: null,
   }
   if (!historicoSonos || historicoSonos.length === 0) return vazio
 
@@ -169,8 +178,12 @@ export function aprenderPadraoPessoal(historicoSonos?: RegistroSono[]): PadraoPe
   const noitePrimeiro: number[] = []
   const noiteDemais: number[] = []
   const janela: Record<Slot, number[]> = { manha: [], meio: [], tarde: [] }
+  const janelaIdx: number[][] = [[], [], [], [], []]
+  const horasDormir: number[] = []
+  const sonecasPorDiaMap = new Map<string, number>()
 
   let ultimaNoiteDia = ''
+  let idxNap = 0 // sonecas já feitas desde que acordou da noite
   sonos.forEach((s, i) => {
     const ini = new Date(s.inicio)
     const fim = new Date(s.fim!)
@@ -178,6 +191,7 @@ export function aprenderPadraoPessoal(historicoSonos?: RegistroSono[]): PadraoPe
     if (dur < 10) return
 
     if (ehSonoNoturno(s)) {
+      idxNap = 0
       if (dur > 14 * 60) return
       // "Dia da noite": noites que começam depois da meia-noite pertencem ao dia anterior
       const ref = new Date(ini)
@@ -186,21 +200,33 @@ export function aprenderPadraoPessoal(historicoSonos?: RegistroSono[]): PadraoPe
       if (chave !== ultimaNoiteDia) {
         noitePrimeiro.push(dur)
         ultimaNoiteDia = chave
+        const hIni = ini.getHours()
+        if (hIni >= 17) horasDormir.push(hIni * 60 + ini.getMinutes())
       } else {
         noiteDemais.push(dur)
       }
     } else if (dur <= 200) {
       soneca[slotDoHorario(ini)].push(dur)
       sonecaTodas.push(dur)
+      idxNap++
+      const dia = ini.toDateString()
+      sonecasPorDiaMap.set(dia, (sonecasPorDiaMap.get(dia) ?? 0) + 1)
     }
 
     // Janela de vigília: do fim deste sono até o início do próximo (somente diurno)
     const prox = sonos[i + 1]
     if (prox && !ehSonoNoturno(prox) && fim.getHours() >= 5 && fim.getHours() < 19) {
       const j = Math.round((new Date(prox.inicio).getTime() - fim.getTime()) / 60_000)
-      if (j >= 25 && j <= 210) janela[slotDoHorario(fim)].push(j)
+      if (j >= 25 && j <= 210) {
+        janela[slotDoHorario(fim)].push(j)
+        janelaIdx[Math.min(4, idxNap)].push(j)
+      }
     }
   })
+
+  // Dias completos de sonecas (ignora hoje, que ainda está em andamento)
+  const hojeStr = new Date().toDateString()
+  const diasCompletos = [...sonecasPorDiaMap.entries()].filter(([d]) => d !== hojeStr).map(([, n]) => n)
 
   return {
     sonecaPorSlot: {
@@ -218,11 +244,37 @@ export function aprenderPadraoPessoal(historicoSonos?: RegistroSono[]): PadraoPe
     },
     qtdSonecas: sonecaTodas.length,
     qtdNoite: noitePrimeiro.length + noiteDemais.length,
+    janelaPorIndice: janelaIdx.map((l) => (l.length >= 2 ? medianaRecente(l) : null)),
+    horaDormirNoiteMin: horasDormir.length >= 3 ? medianaRecente(horasDormir) : null,
+    sonecasPorDia:
+      diasCompletos.length >= 3
+        ? Math.round(diasCompletos.reduce((a, b) => a + b, 0) / diasCompletos.length)
+        : null,
   }
 }
 
+/**
+ * Posição da janela atual no dia: 0 = acordou da noite, 1 = após a 1ª soneca, etc.
+ * Conta as sonecas concluídas depois do último sono noturno.
+ */
+export function indiceJanelaAtual(historicoSonos: RegistroSono[] | undefined, ultimoSono: RegistroSono | null): number {
+  if (ultimoSono && ehSonoNoturno(ultimoSono)) return 0
+  const lista = [...(historicoSonos ?? [])]
+  if (ultimoSono && !lista.some((s) => s.id === ultimoSono.id)) lista.push(ultimoSono)
+  const sonos = lista
+    .filter((s) => s.inicio && s.fim)
+    .sort((a, b) => new Date(a.inicio).getTime() - new Date(b.inicio).getTime())
+  let n = 0
+  for (const s of sonos) {
+    const dur = Math.round((new Date(s.fim!).getTime() - new Date(s.inicio).getTime()) / 60_000)
+    if (ehSonoNoturno(s)) n = 0
+    else if (dur >= 10 && dur <= 200) n++
+  }
+  return n
+}
+
 /** Duração esperada do sono em andamento, usando o padrão pessoal. */
-function duracaoEsperadaSono(params: {
+export function duracaoEsperadaSono(params: {
   inicio: Date
   padrao: PadraoPessoal
   idadeSemanas: number
@@ -240,6 +292,14 @@ function duracaoEsperadaSono(params: {
     return pessoal ?? (primeiro ? refPrimeiro : refDemais)
   }
   return padrao.sonecaPorSlot[slotDoHorario(inicio)] ?? padrao.sonecaGeral ?? sonoEstimadoBase
+}
+
+/** Janela de vigília pessoal: média entre o padrão do horário e o da posição no dia (quando existem). */
+export function janelaPessoalPara(padrao: PadraoPessoal, acordouEm: Date, indice: number): number | null {
+  const porSlot = padrao.janelaPorSlot[slotDoHorario(acordouEm)]
+  const porIdx = padrao.janelaPorIndice[Math.min(4, Math.max(0, indice))]
+  if (porSlot !== null && porIdx !== null) return Math.round((porSlot + porIdx) / 2)
+  return porIdx ?? porSlot
 }
 
 /**
@@ -270,9 +330,10 @@ function calibrarJanelaAdaptativa(params: {
   let calibradoComHistorico = false
   let qtdRegistros = 0
 
-  // 0. Padrão real por período do dia em que ela acordou (domina quando existe)
+  // 0. Padrão real: cruza o horário em que ela acordou com a posição no dia (1ª, 2ª, 3ª janela)
   const refAcordou = ultimoSono?.fim ? new Date(ultimoSono.fim) : agora
-  const janelaPessoalSlot = padrao.janelaPorSlot[slotDoHorario(refAcordou)]
+  const indiceAtual = indiceJanelaAtual(historicoSonos, ultimoSono)
+  const janelaPessoalSlot = janelaPessoalPara(padrao, refAcordou, indiceAtual)
   let usouPadraoPorSlot = false
   if (janelaPessoalSlot !== null) {
     const blended = Math.round(janelaPessoalSlot * 0.85 + baseline.ideal * 0.15)
@@ -280,7 +341,7 @@ function calibrarJanelaAdaptativa(params: {
     usouPadraoPorSlot = true
     calibradoComHistorico = true
     qtdRegistros = padrao.qtdSonecas
-    motivoAjuste = `Padrão real da Mariana nesse horário (~${janelaPessoalSlot} min acordada)`
+    motivoAjuste = `Padrão real da Mariana (${indiceAtual === 0 ? '1ª janela do dia' : `${indiceAtual + 1}ª janela do dia`}: ~${janelaPessoalSlot} min acordada)`
   }
 
   // 1. Média Pessoal geral (fallback quando não há padrão por período)

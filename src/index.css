@@ -7166,3 +7166,71 @@ input {
 }
 
 
+
+/* --- Previsões do dia (sonecas + mamadas) --- */
+.plano-dia-card {
+  background: linear-gradient(160deg, rgba(30, 27, 60, 0.92), rgba(18, 16, 40, 0.92));
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 22px;
+  padding: 1rem 1rem 0.9rem;
+  margin: 0 0 1rem;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+}
+.plano-dia-head { display: flex; align-items: center; gap: 0.65rem; margin-bottom: 0.85rem; }
+.plano-dia-head-ico {
+  width: 36px; height: 36px; border-radius: 12px; flex-shrink: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(167, 139, 250, 0.16); border: 1px solid rgba(167, 139, 250, 0.35); color: #c4b5fd;
+}
+.plano-dia-head-txt { flex: 1; min-width: 0; }
+.plano-dia-head-txt h4 { margin: 0; font-size: 1rem; font-weight: 700; color: #fff; }
+.plano-dia-head-txt p { margin: 0.1rem 0 0; font-size: 0.72rem; color: rgba(255, 255, 255, 0.55); }
+.plano-dia-conf {
+  font-size: 0.64rem; font-weight: 700; padding: 0.25rem 0.5rem; border-radius: 999px;
+  border: 1px solid; white-space: nowrap;
+}
+.plano-dia-conf-alta { color: #34d399; border-color: rgba(52, 211, 153, 0.45); background: rgba(52, 211, 153, 0.1); }
+.plano-dia-conf-media { color: #fbbf24; border-color: rgba(251, 191, 36, 0.45); background: rgba(251, 191, 36, 0.1); }
+.plano-dia-conf-baixa { color: #94a3b8; border-color: rgba(148, 163, 184, 0.4); background: rgba(148, 163, 184, 0.08); }
+
+.plano-fome {
+  display: flex; gap: 0.7rem; padding: 0.8rem; border-radius: 16px; border: 1px solid; margin-bottom: 0.9rem;
+}
+.plano-fome-ico { font-size: 1.6rem; line-height: 1; }
+.plano-fome-body { flex: 1; min-width: 0; }
+.plano-fome-top { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; flex-wrap: wrap; }
+.plano-fome-top strong { color: #fff; font-size: 0.95rem; }
+.plano-fome-tag { font-size: 0.66rem; font-weight: 700; border: 1px solid; border-radius: 999px; padding: 0.15rem 0.5rem; }
+.plano-fome-sub { margin: 0.25rem 0 0; font-size: 0.78rem; color: rgba(255, 255, 255, 0.8); }
+.plano-fome-dica { margin: 0.35rem 0 0; font-size: 0.72rem; color: rgba(255, 255, 255, 0.6); display: flex; gap: 0.3rem; align-items: flex-start; }
+.plano-fome-conf { margin: 0.3rem 0 0; font-size: 0.66rem; color: rgba(255, 255, 255, 0.4); }
+
+.plano-lista { list-style: none; margin: 0; padding: 0; }
+.plano-item { display: grid; grid-template-columns: 46px 30px 1fr; gap: 0.5rem; align-items: stretch; min-height: 52px; }
+.plano-item-hora { font-size: 0.8rem; font-weight: 700; color: #e2e8f0; padding-top: 0.35rem; font-variant-numeric: tabular-nums; }
+.plano-item-linha { position: relative; display: flex; justify-content: center; }
+.plano-item-linha::before {
+  content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.plano-item:first-child .plano-item-linha::before { top: 14px; }
+.plano-item:last-child .plano-item-linha::before { bottom: calc(100% - 14px); }
+.plano-item-bolinha {
+  position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 50%; margin-top: 0.1rem;
+  display: flex; align-items: center; justify-content: center; font-size: 0.85rem;
+  background: #1c1a3a; border: 1px solid rgba(255, 255, 255, 0.18);
+}
+.plano-item-corpo { display: flex; flex-direction: column; padding-bottom: 0.7rem; }
+.plano-item-corpo strong { font-size: 0.86rem; color: #fff; }
+.plano-item-corpo span { font-size: 0.72rem; color: rgba(255, 255, 255, 0.6); margin-top: 0.1rem; }
+.plano-item-mamada .plano-item-bolinha { border-color: rgba(56, 189, 248, 0.5); }
+.plano-item-soneca .plano-item-bolinha { border-color: rgba(251, 191, 36, 0.5); }
+.plano-item-noite .plano-item-bolinha { border-color: rgba(167, 139, 250, 0.6); }
+.plano-item-ativo .plano-item-bolinha { box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.25); }
+.plano-item-passou { opacity: 0.45; }
+
+.plano-resumo {
+  display: flex; gap: 0.4rem; align-items: flex-start; margin: 0.3rem 0 0; padding-top: 0.7rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.76rem; color: rgba(255, 255, 255, 0.78);
+}
+.plano-aviso { margin: 0.45rem 0 0; font-size: 0.68rem; color: rgba(255, 255, 255, 0.45); }

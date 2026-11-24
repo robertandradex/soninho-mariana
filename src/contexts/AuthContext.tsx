@@ -24,25 +24,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let ativo = true
 
     // Carrega sessão inicial e perfil
-    supabase.auth.getSession().then(async ({ data: { session: sessaoInicial } }) => {
+    supabase.auth.getSession().then(({ data: { session: sessaoInicial } }) => {
       if (!ativo) return
       setSession(sessaoInicial)
       const u = sessaoInicial?.user ?? null
       setUser(u)
 
-      if (u) {
-        try {
-          const { data } = await supabase
-            .from('usuarios')
-            .select('*')
-            .eq('id', u.id)
-            .maybeSingle()
-          if (ativo && data) setPerfil(data)
-        } catch (err) {
-          console.error('Erro ao carregar perfil inicial:', err)
-        }
-      }
+      // Libera o app imediatamente: o perfil carrega em segundo plano
+      // (esperar essa consulta deixava o app lento para abrir, principalmente no iOS)
+      setLoading(false)
 
+      if (u) {
+        supabase
+          .from('usuarios')
+          .select('*')
+          .eq('id', u.id)
+          .maybeSingle()
+          .then(({ data }) => {
+            if (ativo && data) setPerfil(data)
+          })
+          .then(undefined, (err) => console.error('Erro ao carregar perfil inicial:', err))
+      }
+    }).catch(() => {
       if (ativo) setLoading(false)
     })
 

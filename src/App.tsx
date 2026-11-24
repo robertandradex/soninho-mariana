@@ -1,13 +1,16 @@
+import { lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { BebeProvider, useBebe } from './contexts/BebeContext'
 import AuthPage from './pages/AuthPage'
-import OnboardingPage from './pages/OnboardingPage'
 import HomePage from './pages/HomePage'
-import HistoricoPage from './pages/HistoricoPage'
-import InsightsPage from './pages/InsightsPage'
-import ExtrasPage from './pages/ExtrasPage'
-import PerfilPage from './pages/PerfilPage'
+
+// Páginas secundárias carregam sob demanda (menos JS na abertura, ajuda muito no iOS)
+const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
+const HistoricoPage = lazy(() => import('./pages/HistoricoPage'))
+const InsightsPage = lazy(() => import('./pages/InsightsPage'))
+const ExtrasPage = lazy(() => import('./pages/ExtrasPage'))
+const PerfilPage = lazy(() => import('./pages/PerfilPage'))
 
 // Guard interno que decide qual tela mostrar baseado no estado de auth e onboarding
 function AppRouter() {
@@ -32,23 +35,27 @@ function AppRouter() {
   // 4. Autenticado mas não possui nenhum bebê cadastrado: Onboarding
   if (bebes.length === 0) {
     return (
-      <OnboardingPage
-        onConcluido={() => {
-          recarregarBebe()
-        }}
-      />
+      <Suspense fallback={<SplashScreen />}>
+        <OnboardingPage
+          onConcluido={() => {
+            recarregarBebe()
+          }}
+        />
+      </Suspense>
     )
   }
 
   return (
-    <Routes>
-      <Route path="/" element={<HomePage />} />
-      <Route path="/historico" element={<HistoricoPage />} />
-      <Route path="/insights"  element={<InsightsPage />} />
-      <Route path="/familia"   element={<ExtrasPage />} />
-      <Route path="/perfil"    element={<PerfilPage />} />
-      <Route path="*"          element={<Navigate to="/" replace />} />
-    </Routes>
+    <Suspense fallback={<SplashScreen />}>
+      <Routes>
+        <Route path="/" element={<HomePage />} />
+        <Route path="/historico" element={<HistoricoPage />} />
+        <Route path="/insights"  element={<InsightsPage />} />
+        <Route path="/familia"   element={<ExtrasPage />} />
+        <Route path="/perfil"    element={<PerfilPage />} />
+        <Route path="*"          element={<Navigate to="/" replace />} />
+      </Routes>
+    </Suspense>
   )
 }
 
