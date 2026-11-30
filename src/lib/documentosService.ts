@@ -153,6 +153,110 @@ export async function salvarRegistroDocumento(
 }
 
 /**
+ * Extrai o caminho do arquivo dentro do bucket a partir de uma URL pública do Supabase Storage
+ */
+function extrairPathDoStorage(url: string): string | null {
+  try {
+    const parsed = new URL(url)
+    const marker = `/storage/v1/object/public/${BUCKET_DOCUMENTOS}/`
+    const idx = parsed.pathname.indexOf(marker)
+    if (idx !== -1) {
+      return decodeURIComponent(parsed.pathname.slice(idx + marker.length))
+    }
+  } catch {
+    // URL inválida
+  }
+  return null
+}
+
+function garantirExtensaoArquivo(nome: string, mimeType?: string | null): string {
+  const limpo = (nome || 'documento').trim() || 'documento'
+  if (/\.[a-zA-Z0-9]{2,5}$/.test(limpo)) return limpo
+
+  const extensoes: Record<string, string> = {
+    'application/pdf': '.pdf',
+    'image/jpeg': '.jpg',
+    'image/jpg': '.jpg',
+    'image/png': '.png',
+    'image/webp': '.webp',
+    'image/gif': '.gif',
+    'image/heic': '.heic',
+  }
+  const ext = mimeType ? extensoes[mimeType.toLowerCase()] : undefined
+  return ext ? `${limpo}${ext}` : limpo
+}
+
+/**
+ * Força o download do arquivo do Supabase Storage sem abrir em nova aba no navegador.
+ * Usa Blob same-origin (via SDK do Supabase Storage ou fetch) e fallback com ?download= do Supabase.
+ */
+export async function baixarArquivoDocumento(
+  doc: Pick<DocumentoBebe, 'arquivo_url' | 'arquivo_path' | 'arquivo_nome' | 'arquivo_tipo'>
+): Promise<void> {
+  const storagePath = doc.arquivo_path || extrairPathDoStorage(doc.arquivo_url)
+  let blob: Blob | null = null
+
+  // 1. Baixa diretamente via Supabase Storage SDK (funciona em buckets públicos e privados)
+  if (storagePath) {
+    const { data, error } = await supabase.storage
+      .from(BUCKET_DOCUMENTOS)
+      .download(storagePath)
+
+    if (!error && data) {
+      blob = data
+    } else if (error) {
+      console.warn('Falha ao baixar via Supabase Storage SDK, tentando fetch direto:', error.message)
+    }
+  }
+
+  // 2. Fallback via fetch direto na URL
+  if (!blob && doc.arquivo_url) {
+    try {
+      const response = await fetch(doc.arquivo_url)
+      if (response.ok) {
+        blob = await response.blob()
+      }
+    } catch (err) {
+      console.warn('Falha no fetch direto do arquivo:', err)
+    }
+  }
+
+  const nomeFinal = garantirExtensaoArquivo(
+    doc.arquivo_nome || 'documento',
+    blob?.type || doc.arquivo_tipo
+  )
+
+  if (blob) {
+    const blobUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = blobUrl
+    link.download = nomeFinal
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000)
+    return
+  }
+
+  // 3. Último recurso: parâmetro ?download= do Supabase Storage (força Content-Disposition: attachment)
+  if (doc.arquivo_url) {
+    const downloadUrl = new URL(doc.arquivo_url)
+    downloadUrl.searchParams.set('download', nomeFinal)
+    const link = document.createElement('a')
+    link.href = downloadUrl.toString()
+    link.download = nomeFinal
+    link.style.display = 'none'
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    return
+  }
+
+  throw new Error('Não foi possível baixar o arquivo.')
+}
+
+/**
  * Exclui um documento do banco e apaga o arquivo do storage
  */
 export async function deletarDocumento(

@@ -37,11 +37,15 @@ interface UseNotificacoesResult {
  * (funciona com app minimizado no Android/iOS PWA).
  * Fallback: `new Notification()` (só no foreground).
  */
+function getPermissaoSegura(): PermissaoNotif {
+  if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+    return 'unsupported'
+  }
+  return Notification.permission as PermissaoNotif
+}
+
 export function useNotificacoes(): UseNotificacoesResult {
-  const [permissao, setPermissao] = useState<PermissaoNotif>(() => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return 'unsupported'
-    return Notification.permission as PermissaoNotif
-  })
+  const [permissao, setPermissao] = useState<PermissaoNotif>(getPermissaoSegura)
 
   const timersRef = useRef<ReturnType<typeof setTimeout>[]>([])
 
@@ -55,7 +59,7 @@ export function useNotificacoes(): UseNotificacoesResult {
   useEffect(() => cancelar, [cancelar])
 
   const pedirPermissao = useCallback(async () => {
-    if (!('Notification' in window)) return
+    if (typeof window === 'undefined' || typeof Notification === 'undefined') return
     const perm = await Notification.requestPermission()
     setPermissao(perm as PermissaoNotif)
   }, [])
@@ -66,7 +70,7 @@ export function useNotificacoes(): UseNotificacoesResult {
    */
   const agendarSoneca = useCallback((timeline: EventoTimeline[], nomeBebe: string) => {
     cancelar()
-    if (Notification.permission !== 'granted') return
+    if (getPermissaoSegura() !== 'granted') return
 
     const cfg = lerConfig().notificacoes
     if (!cfg.sonecaAtivo && !cfg.dormirAtivo) return
@@ -130,7 +134,7 @@ export function useNotificacoes(): UseNotificacoesResult {
    */
   const agendarCompromissos = useCallback((eventos: EventoAgendaNotif[]) => {
     const cfg = lerConfig().notificacoes
-    if (Notification.permission !== 'granted' || !cfg.compromissoAtivo) return
+    if (getPermissaoSegura() !== 'granted' || !cfg.compromissoAtivo) return
 
     const TIPO_EMOJI: Record<string, string> = { consulta: '🩺', exame: '🔬', outro: '📌' }
 
@@ -169,7 +173,7 @@ export function useNotificacoes(): UseNotificacoesResult {
    * Calcula os horários de disparo nas próximas 24h e agenda no browser/SW.
    */
   const agendarLembretes = useCallback((lembretes: EventoNotifLembrete[], nomeBebe: string) => {
-    if (Notification.permission !== 'granted') return
+    if (getPermissaoSegura() !== 'granted') return
 
     for (const lemb of lembretes) {
       if (lemb.ativo === false) continue
@@ -231,7 +235,7 @@ async function mostrarNotificacao(titulo: string, body: string, tag: string) {
   } catch { /* Fallback abaixo */ }
 
   // Fallback: Notification API padrão (só foreground)
-  if (Notification.permission === 'granted') {
+  if (getPermissaoSegura() === 'granted') {
     new Notification(titulo, opcoes)
   }
 }

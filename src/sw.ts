@@ -6,14 +6,33 @@ import { CacheFirst } from 'workbox-strategies'
 
 declare const self: ServiceWorkerGlobalScope
 
-// ── Workbox precache (injetado pelo VitePWA) ──────────────────
+// ── Workbox precache mínimo (evita baixar 1MB+ na abertura no iOS) ──
 precacheAndRoute(self.__WB_MANIFEST)
 cleanupOutdatedCaches()
 clientsClaim()
 skipWaiting()
 
-// Supabase REST não passa mais pelo service worker: ir direto à rede evita
-// esperas de até 5s no iOS e dados antigos (ex.: lembretes/medicamentos).
+// Remove caches legados (ex.: supabase-api antigo que atrasava o iOS)
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key === 'supabase-api')
+          .map((key) => caches.delete(key))
+      )
+    )
+  )
+})
+
+// Assets com hash do Vite (/assets/*): CacheFirst sob demanda
+registerRoute(
+  ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith('/assets/'),
+  new CacheFirst({ cacheName: 'app-assets', plugins: [] })
+)
+
+// Supabase REST e navegações HTML (index.html) NÃO passam por cache-first no SW:
+// evita travamentos de cold-start no iOS Safari e mismatch de chunks após deploy.
 
 // ── Cache runtime: Google Fonts (CacheFirst) ──────────────────
 registerRoute(

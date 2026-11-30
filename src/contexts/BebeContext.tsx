@@ -53,15 +53,18 @@ export function BebeProvider({ children }: { children: ReactNode }) {
   const [carregandoBebe, setCarregandoBebe] = useState(true)
   const [realtimeConectado, setRealtimeConectado] = useState(false)
 
+  const userId = user?.id
+  const bebeAtivoId = bebeAtivo?.id
+
   // Carrega os bebês vinculados ao usuário logado
   const carregarBebes = useCallback(async () => {
-    if (!user) return
+    if (!userId) return
 
     try {
       const { data, error } = await supabase
         .from('usuario_bebe')
         .select('bebe_id, bebes(*)')
-        .eq('usuario_id', user.id)
+        .eq('usuario_id', userId)
 
       if (error) {
         console.error('Erro ao carregar bebês:', error)
@@ -89,7 +92,7 @@ export function BebeProvider({ children }: { children: ReactNode }) {
     } catch (err) {
       console.error('Falha na consulta de bebês:', err)
     }
-  }, [user])
+  }, [userId])
 
   // Carrega o registro de sono ativo (fim === null) para o bebê ativo
   const carregarSonoAtual = useCallback(async (bebeId: string) => {
@@ -132,14 +135,14 @@ export function BebeProvider({ children }: { children: ReactNode }) {
 
   const recarregarBebe = useCallback(async () => {
     await carregarBebes()
-    if (bebeAtivo) await carregarSonoAtual(bebeAtivo.id)
-  }, [carregarBebes, carregarSonoAtual, bebeAtivo])
+    if (bebeAtivoId) await carregarSonoAtual(bebeAtivoId)
+  }, [carregarBebes, carregarSonoAtual, bebeAtivoId])
 
   // Carrega ao montar e quando o user muda
   useEffect(() => {
     if (authLoading) return
 
-    if (!user) {
+    if (!userId) {
       setBebes([])
       setBebeAtivo(null)
       setSonoAtual(null)
@@ -153,22 +156,37 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       return
     }
 
+    let ativo = true
     setCarregandoBebe(true)
-    carregarBebes().finally(() => setCarregandoBebe(false))
-  }, [user?.id, authLoading, carregarBebes])
 
-  // Quando o bebê ativo muda, carrega o sono atual dele
+    // Timeout de segurança para não prender o Splash no iOS em conexões instáveis
+    const safetyTimer = window.setTimeout(() => {
+      if (ativo) setCarregandoBebe(false)
+    }, 8000)
+
+    carregarBebes().finally(() => {
+      window.clearTimeout(safetyTimer)
+      if (ativo) setCarregandoBebe(false)
+    })
+
+    return () => {
+      ativo = false
+      window.clearTimeout(safetyTimer)
+    }
+  }, [userId, authLoading, carregarBebes])
+
+  // Quando o ID do bebê ativo muda, carrega o sono atual dele
   useEffect(() => {
-    if (!bebeAtivo) return
-    carregarSonoAtual(bebeAtivo.id)
-  }, [bebeAtivo, carregarSonoAtual])
+    if (!bebeAtivoId) return
+    carregarSonoAtual(bebeAtivoId)
+  }, [bebeAtivoId, carregarSonoAtual])
 
   // Realtime: escuta mudanças no sono e nos dados do bebê ativo (peso, altura, etc.)
   useEffect(() => {
-    if (!bebeAtivo) return
+    if (!bebeAtivoId) return
 
     const channel = supabase
-      .channel(`bebe-sync-${bebeAtivo.id}`)
+      .channel(`bebe-sync-${bebeAtivoId}`)
       .on(
         'postgres_changes',
         {
@@ -178,8 +196,8 @@ export function BebeProvider({ children }: { children: ReactNode }) {
         },
         (payload) => {
           const bId = (payload.new as any)?.bebe_id ?? (payload.old as any)?.bebe_id
-          if (!bId || bId === bebeAtivo.id) {
-            carregarSonoAtual(bebeAtivo.id)
+          if (!bId || bId === bebeAtivoId) {
+            carregarSonoAtual(bebeAtivoId)
             setPrevisaoVersion((v) => v + 1)
           }
         },
@@ -193,7 +211,7 @@ export function BebeProvider({ children }: { children: ReactNode }) {
         },
         (payload) => {
           const novo = payload.new as Bebe
-          if (novo && novo.id === bebeAtivo.id) {
+          if (novo && novo.id === bebeAtivoId) {
             setBebes((prev) => prev.map((b) => (b.id === novo.id ? novo : b)))
             setBebeAtivo(novo)
           }
@@ -206,15 +224,15 @@ export function BebeProvider({ children }: { children: ReactNode }) {
     return () => {
       supabase.removeChannel(channel)
     }
-  }, [bebeAtivo, carregarSonoAtual])
+  }, [bebeAtivoId, carregarSonoAtual])
 
   // Sincronização ao voltar do background (iOS/Android) + Polling leve de segurança a cada 8s
   useEffect(() => {
-    if (!bebeAtivo) return
+    if (!bebeAtivoId) return
 
     const sincronizar = () => {
-      if (document.visibilityState === 'visible' && bebeAtivo?.id) {
-        carregarSonoAtual(bebeAtivo.id)
+      if (document.visibilityState === 'visible') {
+        carregarSonoAtual(bebeAtivoId)
         setPrevisaoVersion((v) => v + 1)
       }
     }
@@ -225,7 +243,7 @@ export function BebeProvider({ children }: { children: ReactNode }) {
     // Polling a cada 8 segundos para garantir sync mesmo se o WebSocket do celular oscilar
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        carregarSonoAtual(bebeAtivo.id)
+        carregarSonoAtual(bebeAtivoId)
       }
     }, 8_000)
 
@@ -234,7 +252,7 @@ export function BebeProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('focus', sincronizar)
       clearInterval(interval)
     }
-  }, [bebeAtivo, carregarSonoAtual, recarregarBebe])
+  }, [bebeAtivoId, carregarSonoAtual])
 
   // -----------------------------------------------------------------------
   // AÇÃO: bebê dormiu — fecha qualquer sono anterior e abre novo registro

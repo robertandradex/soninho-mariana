@@ -6,9 +6,12 @@ import App from './App.tsx'
 // Auto-atualização de PWA (sem reloads forçados que interrompem o usuário)
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
-    navigator.serviceWorker.getRegistration().then((reg) => {
-      reg?.update()
-    })
+    navigator.serviceWorker
+      .getRegistration()
+      .then((reg) => reg?.update())
+      .catch(() => {
+        /* silencioso (ex.: navegação privada no Safari) */
+      })
   })
 }
 

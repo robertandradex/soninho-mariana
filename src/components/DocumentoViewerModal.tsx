@@ -3,7 +3,11 @@ import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Download, ExternalLink, Share2, FileText, Calendar, Stethoscope } from 'lucide-react'
 import type { DocumentoBebe } from '../types'
-import { CATEGORIAS_CONFIG, formatarTamanhoBytes } from '../lib/documentosService'
+import {
+  CATEGORIAS_CONFIG,
+  formatarTamanhoBytes,
+  baixarArquivoDocumento,
+} from '../lib/documentosService'
 
 interface DocumentoViewerModalProps {
   documento: DocumentoBebe | null
@@ -15,6 +19,7 @@ export default function DocumentoViewerModal({
   onFechar,
 }: DocumentoViewerModalProps) {
   const [carregandoMidia, setCarregandoMidia] = useState(true)
+  const [baixando, setBaixando] = useState(false)
 
   if (!documento) return null
 
@@ -30,14 +35,17 @@ export default function DocumentoViewerModal({
 
   const cat = CATEGORIAS_CONFIG[documento.categoria] || CATEGORIAS_CONFIG.outro
 
-  const handleDownload = () => {
-    const a = document.createElement('a')
-    a.href = documento.arquivo_url
-    a.download = documento.arquivo_nome || 'documento'
-    a.target = '_blank'
-    document.body.appendChild(a)
-    a.click()
-    document.body.removeChild(a)
+  const handleDownload = async () => {
+    if (baixando) return
+    setBaixando(true)
+    try {
+      await baixarArquivoDocumento(documento)
+    } catch (err: any) {
+      console.error('Erro ao baixar documento:', err)
+      alert(err?.message || 'Não foi possível baixar o documento.')
+    } finally {
+      setBaixando(false)
+    }
   }
 
   const handleCompartilhar = async () => {
@@ -117,9 +125,14 @@ export default function DocumentoViewerModal({
                 className="doc-icon-btn"
                 title="Baixar"
                 onClick={handleDownload}
+                disabled={baixando}
                 aria-label="Baixar documento"
               >
-                <Download size={18} />
+                {baixando ? (
+                  <div className="auth-spinner doc-mini-spinner" />
+                ) : (
+                  <Download size={18} />
+                )}
               </button>
               <a
                 href={documento.arquivo_url}

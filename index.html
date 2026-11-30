@@ -23,9 +23,28 @@
     <meta property="og:description" content="Acompanhe o sono e desenvolvimento do seu bebê." />
     <meta property="og:image" content="/icon-512.png" />
 
+    <!-- Preconnect para reduzir latência de DNS/TLS no iOS Safari -->
+    <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+
+    <!-- Fonte Inter carregada sem bloquear a primeira renderização -->
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      media="print"
+      onload="this.media='all'"
+    />
+    <noscript>
+      <link
+        rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      />
+    </noscript>
+
     <title>Soninho da Mariana</title>
   </head>
-  <body>
+  <body style="background:#0a0a14">
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

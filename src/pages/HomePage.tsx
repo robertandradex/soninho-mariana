@@ -104,28 +104,35 @@ export default function HomePage() {
     return () => clearInterval(id)
   }, [])
 
-  // Carrega previsão do motor de sono
+  const bebeAtivoId = bebeAtivo?.id
+  const bebeAtivoNome = bebeAtivo?.nome
+
+  // Carrega previsão do motor de sono apenas se notificações estiverem ativas
+  // (a previsão visual da Home é calculada localmente pelo motorSonoDinamico)
   const carregarPrevisao = useCallback(async () => {
-    if (!bebeAtivo) return
+    if (!bebeAtivoId || !bebeAtivoNome || permissao !== 'granted') {
+      setLoadingPrevisao(false)
+      return
+    }
     setLoadingPrevisao(true)
     try {
       const { data } = await supabase.functions.invoke<RespostaPrever>('motor-sono', {
-        body: { acao: 'prever', bebe_id: bebeAtivo.id },
+        body: { acao: 'prever', bebe_id: bebeAtivoId },
       })
       if (data) {
         setTimeline(data.timeline)
-        if (bebeAtivo) agendarSoneca(data.timeline, bebeAtivo.nome)
+        agendarSoneca(data.timeline, bebeAtivoNome)
       }
     } catch {
       /* silencioso */
     } finally {
       setLoadingPrevisao(false)
     }
-  }, [bebeAtivo, agendarSoneca])
+  }, [bebeAtivoId, bebeAtivoNome, permissao, agendarSoneca])
 
   // Carrega última fralda, mamadas e sonos recentes (em paralelo) para calibrar previsões
   const carregarStatusRecente = useCallback(async () => {
-    if (!bebeAtivo) return
+    if (!bebeAtivoId) return
 
     const ateAgora = new Date(Date.now() + 60_000).toISOString()
 
@@ -134,40 +141,44 @@ export default function HomePage() {
     corte.setDate(corte.getDate() - 14)
     const corteIso = corte.toISOString()
 
-    const [fraldaRes, mamadasRes, sonosRes] = await Promise.all([
-      supabase
-        .from('fraldas')
-        .select('*')
-        .eq('bebe_id', bebeAtivo.id)
-        .lte('horario', ateAgora)
-        .order('horario', { ascending: false })
-        .limit(1)
-        .maybeSingle(),
-      supabase
-        .from('amamentacao')
-        .select('*')
-        .eq('bebe_id', bebeAtivo.id)
-        .gte('horario', corteIso)
-        .lte('horario', ateAgora)
-        .order('horario', { ascending: false })
-        .limit(300),
-      supabase
-        .from('sono')
-        .select('*')
-        .eq('bebe_id', bebeAtivo.id)
-        .gte('inicio', corteIso)
-        .not('fim', 'is', null)
-        .order('inicio', { ascending: false })
-        .limit(150),
-    ])
+    try {
+      const [fraldaRes, mamadasRes, sonosRes] = await Promise.all([
+        supabase
+          .from('fraldas')
+          .select('*')
+          .eq('bebe_id', bebeAtivoId)
+          .lte('horario', ateAgora)
+          .order('horario', { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from('amamentacao')
+          .select('*')
+          .eq('bebe_id', bebeAtivoId)
+          .gte('horario', corteIso)
+          .lte('horario', ateAgora)
+          .order('horario', { ascending: false })
+          .limit(300),
+        supabase
+          .from('sono')
+          .select('*')
+          .eq('bebe_id', bebeAtivoId)
+          .gte('inicio', corteIso)
+          .not('fim', 'is', null)
+          .order('inicio', { ascending: false })
+          .limit(150),
+      ])
 
-    if (fraldaRes.data) setUltimaFralda(fraldaRes.data)
-    if (mamadasRes.data) {
-      setHistoricoMamadas(mamadasRes.data)
-      if (mamadasRes.data.length > 0) setUltimaAlim(mamadasRes.data[0])
+      if (fraldaRes.data) setUltimaFralda(fraldaRes.data)
+      if (mamadasRes.data) {
+        setHistoricoMamadas(mamadasRes.data)
+        if (mamadasRes.data.length > 0) setUltimaAlim(mamadasRes.data[0])
+      }
+      if (sonosRes.data) setHistoricoSonos(sonosRes.data)
+    } catch (err) {
+      console.warn('Falha ao carregar status recente:', err)
     }
-    if (sonosRes.data) setHistoricoSonos(sonosRes.data)
-  }, [bebeAtivo])
+  }, [bebeAtivoId])
 
   useEffect(() => {
     carregarPrevisao()

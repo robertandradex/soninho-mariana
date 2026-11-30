@@ -15,13 +15,20 @@ interface UsePushSubscriptionOptions {
   userId: string | undefined
 }
 
+function getNotificationPermission(): NotificationPermission | 'unsupported' {
+  if (typeof window === 'undefined' || typeof Notification === 'undefined') {
+    return 'unsupported'
+  }
+  return Notification.permission
+}
+
 export function usePushSubscription({ bebeId, userId }: UsePushSubscriptionOptions) {
   const tentouRef = useRef(false)
 
   const subscrever = useCallback(async () => {
     if (!bebeId || !userId || !VAPID_PUBLIC_KEY) return
     if (!('serviceWorker' in navigator) || !('PushManager' in window)) return
-    if (Notification.permission !== 'granted') return
+    if (getNotificationPermission() !== 'granted') return
     if (tentouRef.current) return
     tentouRef.current = true
 
@@ -54,7 +61,7 @@ export function usePushSubscription({ bebeId, userId }: UsePushSubscriptionOptio
 
   // Subscreve automaticamente quando permissão é concedida
   useEffect(() => {
-    if (Notification.permission === 'granted') {
+    if (getNotificationPermission() === 'granted') {
       subscrever()
     }
   }, [subscrever])

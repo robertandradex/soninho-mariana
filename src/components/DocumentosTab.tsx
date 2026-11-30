@@ -17,6 +17,7 @@ import type { DocumentoBebe, CategoriaDocumento } from '../types'
 import {
   buscarDocumentos,
   deletarDocumento,
+  baixarArquivoDocumento,
   CATEGORIAS_CONFIG,
   formatarTamanhoBytes,
 } from '../lib/documentosService'
@@ -48,6 +49,7 @@ export default function DocumentosTab() {
 
   const [documentoVisualizando, setDocumentoVisualizando] = useState<DocumentoBebe | null>(null)
   const [idDeletando, setIdDeletando] = useState<string | null>(null)
+  const [idBaixando, setIdBaixando] = useState<string | null>(null)
 
   const carregar = async () => {
     if (!bebeAtivo) return
@@ -91,6 +93,18 @@ export default function DocumentosTab() {
     const receitas = documentos.filter((d) => d.categoria === 'receita').length
     return { total, exames, receitas }
   }, [documentos])
+
+  const handleBaixar = async (doc: DocumentoBebe) => {
+    if (idBaixando === doc.id) return
+    setIdBaixando(doc.id)
+    try {
+      await baixarArquivoDocumento(doc)
+    } catch (err: any) {
+      alert(err?.message || 'Erro ao baixar o documento.')
+    } finally {
+      setIdBaixando(null)
+    }
+  }
 
   const handleDeletar = async (doc: DocumentoBebe) => {
     if (!bebeAtivo) return
@@ -329,16 +343,19 @@ export default function DocumentosTab() {
                     <Eye size={17} />
                   </button>
 
-                  <a
-                    href={doc.arquivo_url}
-                    download={doc.arquivo_nome}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                  <button
+                    type="button"
                     className="doc-action-icon-btn"
                     title="Baixar arquivo"
+                    disabled={idBaixando === doc.id}
+                    onClick={() => handleBaixar(doc)}
                   >
-                    <Download size={17} />
-                  </a>
+                    {idBaixando === doc.id ? (
+                      <div className="auth-spinner doc-mini-spinner" />
+                    ) : (
+                      <Download size={17} />
+                    )}
+                  </button>
 
                   <button
                     className="doc-action-icon-btn doc-delete-btn"

@@ -13,7 +13,8 @@ export default defineConfig({
       injectRegister: 'auto',
       registerType: 'autoUpdate',
 
-      includeAssets: ['favicon.svg', 'favicon.ico', 'apple-touch-icon.png', 'icon-192.png', 'icon-512.png', 'badge-72.png', 'badge-96.png', 'badge.png'],
+      // Mantém precache enxuto para não competir por banda na abertura no iOS Safari
+      includeAssets: [],
 
       manifest: {
         name: 'Soninho da Mariana',
@@ -37,8 +38,8 @@ export default defineConfig({
       },
 
       injectManifest: {
-        // Arquivos a pré-cachear
-        globPatterns: ['**/*.{js,css,html,ico,png,svg,woff2}'],
+        // Evita pré-cachear index.html, páginas lazy e PNGs grandes no install (iOS)
+        globPatterns: ['favicon.svg', 'icon-192.png'],
       },
 
       devOptions: {
