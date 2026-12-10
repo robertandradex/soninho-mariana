@@ -1,32 +1,158 @@
-# React + TypeScript + Vite
+# 🌙 Soninho da Mariana
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+> **PWA full-stack em produção** para acompanhamento em tempo real e previsão adaptativa de sono, alimentação, saúde e desenvolvimento infantil — usado diariamente por múltiplos cuidadores em Android e iOS.
 
-Currently, two official plugins are available:
+[![Acessar App em Produção](https://img.shields.io/badge/🚀_Acessar_App_em_Produção-soninhomariana.vercel.app-8B5CF6?style=for-the-badge)](https://soninhomariana.vercel.app)
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-6-3178C6?style=flat-square&logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?style=flat-square&logo=vite&logoColor=white)
+![PWA](https://img.shields.io/badge/PWA-Workbox%20%2B%20Web%20Push-5A0FC8?style=flat-square&logo=pwa&logoColor=white)
+![Supabase](https://img.shields.io/badge/Supabase-Postgres%20%7C%20Realtime%20%7C%20Storage%20%7C%20Edge%20Functions-3ECF8E?style=flat-square&logo=supabase&logoColor=white)
+![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?style=flat-square&logo=vercel&logoColor=white)
 
-## React Compiler
+---
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+## 💡 Sobre o Projeto
 
-## Expanding the Oxlint configuration
+O **Soninho** nasceu de uma necessidade real: transformar registros rotineiros de um recém-nascido (sono, mamadas, fraldas, medicações, consultas e exames) em **previsões práticas para o dia a dia** e **histórico clínico pronto para o pediatra**, com sincronização instantânea entre mãe, pai e demais cuidadores.
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `oxlint-tsgolint` and editing `.oxlintrc.json`:
+Em vez de depender apenas de tabelas estáticas por idade, o aplicativo implementa **motores preditivos próprios em TypeScript** que aprendem o padrão individual do bebê a partir dos últimos 14 dias de histórico real.
 
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+---
+
+## 📸 Interface do Aplicativo
+
+<table>
+  <tr>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/01-home.png" alt="Home e Relógio Circadiano" width="220" />
+      <br />
+      <sub><b>Home & Relógio Circadiano</b><br />Sincronização ao vivo e status rápido</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/02-plano-dia.png" alt="Previsões do Dia e Fome" width="220" />
+      <br />
+      <sub><b>Plano do Dia & Fome</b><br />Previsão adaptativa com nível de confiança</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/03-crescimento.png" alt="Curva de Crescimento SBP/OMS" width="220" />
+      <br />
+      <sub><b>Curva de Crescimento</b><br />Referência SBP / OMS com percentil</sub>
+    </td>
+    <td align="center" width="25%">
+      <img src="./docs/screenshots/04-padroes-sono.png" alt="Padrões de Sono" width="220" />
+      <br />
+      <sub><b>Padrões de Sono</b><br />Média diária, meta por idade e histórico</sub>
+    </td>
+  </tr>
+</table>
+
+---
+
+## ✨ Principais Funcionalidades
+
+- **🧠 Motor de Sono Adaptativo & Relógio Circadiano**:
+  - Aprende janelas de vigília reais por posição no dia (1ª, 2ª, 3ª soneca e noite) e duração esperada por horário.
+  - Calcula o *SweetSpot* da próxima soneca em tempo real e exibe um relógio circadiano interativo de 24h.
+- **📅 Plano do Dia & Previsão de Fome**:
+  - Projeta automaticamente as próximas sonecas, hora de dormir e próxima mamada com base no intervalo real entre alimentações.
+- **🔄 Sincronização Multi-Cuidador em Tempo Real**:
+  - Convites por código para vincular familiares ao mesmo bebê.
+  - Atualização instantânea via **Supabase Realtime** (com fallback ao retornar do background no iOS/Android) e identificação de autoria em cada registro.
+- **🩺 Saúde, Crescimento (SBP) & Documentos Médicos**:
+  - Curvas de crescimento baseadas nas tabelas de referência da **Sociedade Brasileira de Pediatria (SBP)** (peso, estatura e perímetro cefálico).
+  - Controle de consultas, medicamentos, temperatura, vacinas, saltos de desenvolvimento (*Semanas Mágicas*) e lembretes recorrentes.
+  - Repositório de exames, receitas e atestados com upload, visualizador integrado e download direto via **Supabase Storage**.
+- **📄 Relatório Pediátrico Exportável**:
+  - Consolidação automática do histórico recente pronta para compartilhar com o pediatra em **PDF, WhatsApp, CSV e JSON**.
+- **📲 PWA Instalável & Web Push**:
+  - Instalável na tela inicial (Android e iOS) com Service Worker customizado (`injectManifest`) e **Supabase Edge Function** em Deno para envio de Web Push Notifications (VAPID).
+
+---
+
+## 🏗️ Arquitetura & Destaques de Engenharia
+
+| Camada | Tecnologias e Decisões Técnicas |
+| :--- | :--- |
+| **Frontend** | React 19, TypeScript, Vite 8, React Router 7, Framer Motion, Lucide Icons |
+| **Estado & Sync** | Context API (`AuthContext`, `BebeContext`) com cache local otimista, deduplicação por ID, Realtime WebSockets e ressincronização por `visibilitychange` |
+| **Motores Preditivos** | Algoritmos puros e determinísticos no cliente (`motorSonoDinamico`, `motorFome`, `motorPlanoDia`), zero custo de API externa e resposta instantânea |
+| **Backend (BaaS)** | Supabase (PostgreSQL + RLS, Auth, Realtime, Storage e Edge Functions em Deno) |
+| **PWA & Performance Mobile** | `vite-plugin-pwa` (Workbox `injectManifest`), code-splitting via `React.lazy`, fontes não-bloqueantes, `preconnect`, precache mínimo (< 7 KB), headers `no-cache` no Vercel para SW/HTML e blindagem contra particularidades do iOS Safari |
+| **Automação** | GitHub Actions agendado (`supabase-keepalive.yml`) para manter banco e Edge Function aquecidos |
+
+---
+
+## 📁 Estrutura do Repositório
+
+```text
+.
+├── .github/
+│   └── workflows/
+│       └── supabase-keepalive.yml   # Rotina agendada de keepalive e push
+├── docs/
+│   ├── screenshots/                 # Capturas de tela exibidas neste README
+│   └── plano-implementacao-baby-sleep-app.md
+├── public/                          # Ícones PWA, badges e favicons
+├── src/
+│   ├── assets/                      # Mídias estáticas do frontend
+│   ├── components/                  # Componentes de UI, gráficos, cards e modais
+│   ├── contexts/                    # AuthContext e BebeContext (sessão, sync e cache)
+│   ├── data/                        # Tabelas de referência (crescimento SBP)
+│   ├── hooks/                       # Realtime, notificações, Web Push, cuidadores e configs
+│   ├── lib/                         # Serviços Supabase, exportação e motores preditivos
+│   ├── pages/                       # Rotas principais (Home, Histórico, Insights, Família, Perfil)
+│   ├── utils/                       # Utilitários (frequência de ações rápidas)
+│   ├── App.tsx                      # Roteamento, lazy loading e AppErrorBoundary
+│   ├── sw.ts                        # Service Worker customizado (Workbox + Web Push)
+│   └── types.ts                     # Tipos de domínio sincronizados com o schema
+├── supabase/
+│   ├── functions/
+│   │   └── push-notifications/      # Edge Function (Deno) para envio de Web Push
+│   └── sql/                         # Scripts SQL de schema, políticas e evoluções do banco
+├── index.html
+├── package.json
+├── vercel.json                      # Rewrites SPA e headers de cache para PWA
+└── vite.config.ts
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+---
+
+## 🚀 Como Executar Localmente
+
+### Pré-requisitos
+- Node.js 20+
+- Conta e projeto no [Supabase](https://supabase.com)
+
+### 1. Instalar dependências
+```bash
+npm install
+```
+
+### 2. Configurar variáveis de ambiente
+Copie o arquivo `.env.example` para `.env` e preencha com as chaves do seu projeto Supabase:
+```bash
+cp .env.example .env
+```
+
+### 3. Configurar o banco de dados
+Execute os scripts SQL disponíveis em [`supabase/sql/`](./supabase/sql) no SQL Editor do Supabase para criar as tabelas, colunas adicionais, políticas RLS e buckets de storage.
+
+### 4. Rodar em desenvolvimento ou gerar build de produção
+```bash
+# Ambiente local (Vite)
+npm run dev
+
+# Verificação de tipos + build de produção + geração do Service Worker
+npm run build
+
+# Lint (Oxlint)
+npm run lint
+```
+
+---
+
+## 👨‍💻 Autor
+
+Desenvolvido por **Robert Andrade**.
