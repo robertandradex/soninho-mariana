@@ -32,3 +32,6 @@ dist-ssr
 # Arquivos locais e prints
 arquivos/
 supabase/.temp/
+
+# Arquivos de debug de rede (podem conter tokens e cookies)
+*.har
