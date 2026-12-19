@@ -94,14 +94,18 @@ export function BebeProvider({ children }: { children: ReactNode }) {
     }
   }, [userId])
 
-  // Carrega o registro de sono ativo (fim === null) para o bebê ativo
+  // Carrega o registro de sono ativo (fim === null) e o último sono já concluído (ignorando datas no futuro)
   const carregarSonoAtual = useCallback(async (bebeId: string) => {
+    // Folga de 2 min apenas para pequenas diferenças de relógio entre dispositivos
+    const ateAgora = new Date(Date.now() + 2 * 60_000).toISOString()
+
     const [abertoRes, fechadoRes] = await Promise.all([
       supabase
         .from('sono')
         .select('*')
         .eq('bebe_id', bebeId)
         .is('fim', null)
+        .lte('inicio', ateAgora)
         .order('inicio', { ascending: false })
         .limit(1)
         .maybeSingle(),
@@ -110,6 +114,7 @@ export function BebeProvider({ children }: { children: ReactNode }) {
         .select('*')
         .eq('bebe_id', bebeId)
         .not('fim', 'is', null)
+        .lte('fim', ateAgora)
         .order('fim', { ascending: false })
         .limit(1)
         .maybeSingle(),

@@ -165,6 +165,7 @@ export default function HomePage() {
           .eq('bebe_id', bebeAtivoId)
           .gte('inicio', corteIso)
           .not('fim', 'is', null)
+          .lte('fim', ateAgora)
           .order('inicio', { ascending: false })
           .limit(150),
       ])

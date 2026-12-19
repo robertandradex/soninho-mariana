@@ -201,10 +201,18 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
     setSonoInicio(toDatetimeLocal(d))
   }
 
-  // Atalho para duração rápida de sono (estilo mamada)
+  // Atalho para duração rápida de sono: nunca joga o horário de acordar para o futuro
   const aplicarDuracaoSono = (minutos: number) => {
+    const agora = new Date()
     const dInicio = parseDatetimeLocal(sonoInicio)
-    const dFim = new Date(dInicio.getTime() + minutos * 60_000)
+    let dFim = new Date(dInicio.getTime() + minutos * 60_000)
+
+    if (dFim.getTime() > agora.getTime()) {
+      dFim = agora
+      const novoInicio = new Date(agora.getTime() - minutos * 60_000)
+      setSonoInicio(toDatetimeLocal(novoInicio))
+    }
+
     setSonoFim(toDatetimeLocal(dFim))
     setSonoJaAcordou(true)
   }
@@ -230,9 +238,17 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
     setLoading(true)
 
     try {
+      const limiteFuturoMs = Date.now() + 2 * 60_000
+
       // 1. MODO ACORDAR (Finaliza sono ativo com contexto)
       if (config.modo === 'acordar') {
-        const fimIso = parseDatetimeLocal(horario).toISOString()
+        const dFim = parseDatetimeLocal(horario)
+        if (dFim.getTime() > limiteFuturoMs) {
+          alert('O horário em que acordou não pode estar no futuro. Ajuste a data/hora e tente novamente.')
+          setLoading(false)
+          return
+        }
+        const fimIso = dFim.toISOString()
         await registrarAcordou({
           horarioFim: fimIso,
           como_acordou: sonoComoAcordou,
@@ -247,8 +263,25 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
       // 2. MODO CRIAR
       if (config.modo === 'criar') {
         if (config.categoria === 'sono') {
-          const inicioIso = parseDatetimeLocal(sonoInicio).toISOString()
-          const fimIso = sonoJaAcordou && sonoFim ? parseDatetimeLocal(sonoFim).toISOString() : null
+          const dInicio = parseDatetimeLocal(sonoInicio)
+          if (dInicio.getTime() > limiteFuturoMs) {
+            alert('O horário em que dormiu não pode estar no futuro. Ajuste a data/hora e tente novamente.')
+            setLoading(false)
+            return
+          }
+          const dFim = sonoJaAcordou && sonoFim ? parseDatetimeLocal(sonoFim) : null
+          if (dFim && dFim.getTime() > limiteFuturoMs) {
+            alert('O horário em que acordou não pode estar no futuro. Ajuste a data/hora e tente novamente.')
+            setLoading(false)
+            return
+          }
+          if (dFim && dFim.getTime() <= dInicio.getTime()) {
+            alert('O horário em que acordou deve ser depois do horário que dormiu.')
+            setLoading(false)
+            return
+          }
+          const inicioIso = dInicio.toISOString()
+          const fimIso = dFim ? dFim.toISOString() : null
 
           // Se tem fim preenchido, insere sono completo fechado
           if (fimIso) {
@@ -354,9 +387,26 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
       // 3. MODO EDITAR
       if (config.modo === 'editar') {
         if (config.categoria === 'sono') {
-          const fimIso = sonoJaAcordou && sonoFim ? parseDatetimeLocal(sonoFim).toISOString() : null
+          const dInicio = parseDatetimeLocal(sonoInicio)
+          if (dInicio.getTime() > limiteFuturoMs) {
+            alert('O horário em que dormiu não pode estar no futuro. Ajuste a data/hora e tente novamente.')
+            setLoading(false)
+            return
+          }
+          const dFim = sonoJaAcordou && sonoFim ? parseDatetimeLocal(sonoFim) : null
+          if (dFim && dFim.getTime() > limiteFuturoMs) {
+            alert('O horário em que acordou não pode estar no futuro. Ajuste a data/hora e tente novamente.')
+            setLoading(false)
+            return
+          }
+          if (dFim && dFim.getTime() <= dInicio.getTime()) {
+            alert('O horário em que acordou deve ser depois do horário que dormiu.')
+            setLoading(false)
+            return
+          }
+          const fimIso = dFim ? dFim.toISOString() : null
           const payloadCompleto: Record<string, unknown> = {
-            inicio: parseDatetimeLocal(sonoInicio).toISOString(),
+            inicio: dInicio.toISOString(),
             fim: fimIso,
             tipo: sonoTipo,
             onde: sonoComo,
@@ -376,7 +426,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
             const res = await supabase
               .from('sono')
               .update({
-                inicio: parseDatetimeLocal(sonoInicio).toISOString(),
+                inicio: dInicio.toISOString(),
                 fim: fimIso,
                 tipo: sonoTipo,
                 onde: sonoComo,

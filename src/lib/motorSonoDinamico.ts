@@ -481,11 +481,18 @@ export function calcularPrevisaoDinamica(params: {
   })
 
   // 1. Momento em que acordou (ou começou a dormir)
+  const limiteFuturoMs = agora.getTime() + 2 * 60_000
   let horarioAcordou = agora
   if (!dormindo && params.ultimoSono?.fim) {
-    horarioAcordou = new Date(params.ultimoSono.fim)
+    const dFim = new Date(params.ultimoSono.fim)
+    if (dFim.getTime() <= limiteFuturoMs) {
+      horarioAcordou = dFim
+    }
   } else if (dormindo && params.sonoAtual?.inicio) {
-    horarioAcordou = new Date(params.sonoAtual.inicio)
+    const dIni = new Date(params.sonoAtual.inicio)
+    if (dIni.getTime() <= limiteFuturoMs) {
+      horarioAcordou = dIni
+    }
   }
 
   let minutosAcordadaBrutos = dormindo
