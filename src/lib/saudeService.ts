@@ -157,12 +157,8 @@ export async function salvarTemperatura(params: {
   const listaLocal = lerLocal<RegistroTemperatura>(localKey)
   salvarLocal(localKey, [novoRegistro, ...listaLocal])
 
-  // Tenta persistir no Supabase (se tabela temperaturas existir)
-  try {
-    await supabase.from('temperaturas').insert(novoRegistro)
-  } catch (e) {
-    console.warn('Tabela temperaturas ainda não criada no Supabase, mantido em cache local', e)
-  }
+  const { error } = await supabase.from('temperaturas').insert(novoRegistro)
+  if (error) throw new Error('Não foi possível sincronizar a temperatura: ' + error.message)
 
   return novoRegistro
 }
@@ -239,12 +235,8 @@ export async function salvarMedicamento(params: {
   const listaLocal = lerLocal<RegistroMedicamento>(localKey)
   salvarLocal(localKey, [novoRegistro, ...listaLocal])
 
-  // 2. Persiste na tabela medicamentos (se existir)
-  try {
-    await supabase.from('medicamentos').insert(novoRegistro)
-  } catch (e) {
-    console.warn('Tabela medicamentos ainda não criada no Supabase, mantido em cache local', e)
-  }
+  const { error } = await supabase.from('medicamentos').insert(novoRegistro)
+  if (error) throw new Error('Não foi possível sincronizar o medicamento: ' + error.message)
 
   // 3. SINCRONIZAÇÃO COM LEMBRETES:
   // Se existir um lembrete pendente para este mesmo medicamento (ex: Vitamina D, Paracetamol),
