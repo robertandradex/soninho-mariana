@@ -15,6 +15,17 @@
 
 ---
 
+## Versão 2.1.1 — tempos em destaque (29/12/2026)
+
+Os três tempos que os responsáveis olham direto ficam juntos e grandes no
+cartão de estado da Home: acordada/dormindo há, mamou há e fralda há, com
+o horário da última embaixo. Botões rápidos ficaram só com o rótulo, sem
+repetir o tempo em letra miúda. Confirmação de salvo (dormiu/acordou)
+corrigida: era card quase branco com texto branco; agora verde escuro com
+texto claro, legível sem ofuscar de madrugada.
+
+- **Backup da 2.1.0:** branch `backup-2.1.0-antes-destaque-tempos-2026-12-29`.
+
 ## Versão 2.1.0 — tesoura geral (29/12/2026)
 
 Segunda rodada: Home limpa (estado, Dormiu/Acordou agora, próxima mamada e

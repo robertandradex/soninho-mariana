@@ -174,28 +174,15 @@ export default function HomePage() {
   // Mamada rápida abre no tipo da última mamada (mamadeira/peito)
   const acaoMamada = ultimaAlim?.tipo === 'mamadeira' ? 'mamadeira' : 'amamentacao'
 
-  const botoesRapidos: { id: string; rotulo: string; icone: NomeIcone; sub?: string; acao: string }[] = [
-    {
-      id: 'mamada',
-      rotulo: 'Mamada',
-      icone: 'baby',
-      sub: ultimaAlim ? `última há ${tempoDecorrido(ultimaAlim.horario)}` : undefined,
-      acao: acaoMamada,
-    },
+  const botoesRapidos: { id: string; rotulo: string; icone: NomeIcone; acao: string }[] = [
+    { id: 'mamada', rotulo: 'Mamada', icone: 'baby', acao: acaoMamada },
     {
       id: 'sono',
       rotulo: 'Sono',
       icone: 'moon',
-      sub: dormindo ? 'ajustar horário' : 'registrar horário',
       acao: dormindo ? 'sono-ajustar' : 'soneca',
     },
-    {
-      id: 'fralda',
-      rotulo: 'Fralda',
-      icone: 'drop',
-      sub: ultimaFralda ? `última há ${tempoDecorrido(ultimaFralda.horario)}` : undefined,
-      acao: 'fralda',
-    },
+    { id: 'fralda', rotulo: 'Fralda', icone: 'drop', acao: 'fralda' },
   ]
 
   return (
@@ -306,6 +293,36 @@ export default function HomePage() {
               {!dormindo && autorSono && (
                 <p className="rm-estado-autor">Registrado por {autorSono.textoBadge}</p>
               )}
+
+              {/* Os outros dois tempos que eles olham direto, em número
+                  grande no mesmo cartão: mamou há quanto, fralda há quanto.
+                  Leitura em dois segundos, sem trazer histórico pra Home. */}
+              <div className="rm-tempos">
+                <div className="rm-tempo">
+                  <p className="rm-tempo-rotulo">
+                    <Icone nome="baby" tamanho={18} />
+                    Mamou há
+                  </p>
+                  <p className="rm-tempo-valor">
+                    {ultimaAlim ? tempoDecorrido(ultimaAlim.horario) : '—'}
+                  </p>
+                  <p className="rm-tempo-sub">
+                    {ultimaAlim ? `última às ${horaCurta(ultimaAlim.horario)}` : 'sem registro'}
+                  </p>
+                </div>
+                <div className="rm-tempo">
+                  <p className="rm-tempo-rotulo">
+                    <Icone nome="drop" tamanho={18} />
+                    Fralda há
+                  </p>
+                  <p className="rm-tempo-valor">
+                    {ultimaFralda ? tempoDecorrido(ultimaFralda.horario) : '—'}
+                  </p>
+                  <p className="rm-tempo-sub">
+                    {ultimaFralda ? `última às ${horaCurta(ultimaFralda.horario)}` : 'sem registro'}
+                  </p>
+                </div>
+              </div>
             </section>
 
             {/* Dormiu agora / Acordou agora */}
@@ -362,7 +379,6 @@ export default function HomePage() {
                 >
                   <Icone nome={botao.icone} tamanho={28} />
                   <span>{botao.rotulo}</span>
-                  {botao.sub && <small>{botao.sub}</small>}
                 </button>
               ))}
             </div>
