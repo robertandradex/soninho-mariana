@@ -6,35 +6,35 @@ const CACHE_PREFIX = 'mariana_docs_cache_'
 
 export const CATEGORIAS_CONFIG: Record<
   CategoriaDocumento,
-  { label: string; emoji: string; corBadge: string; bgBadge: string }
+  { label: string; corBadge: string; bgBadge: string }
 > = {
   exame: {
     label: 'Exame',
-    emoji: '🔬',
+    
     corBadge: '#60a5fa',
     bgBadge: 'rgba(96, 165, 250, 0.14)',
   },
   receita: {
     label: 'Receita',
-    emoji: '💊',
+    
     corBadge: '#34d399',
     bgBadge: 'rgba(52, 211, 153, 0.14)',
   },
   atestado: {
     label: 'Atestado',
-    emoji: '📋',
+    
     corBadge: '#fbbf24',
     bgBadge: 'rgba(251, 191, 36, 0.14)',
   },
   relatorio: {
     label: 'Relatório',
-    emoji: '🩺',
+    
     corBadge: '#c084fc',
     bgBadge: 'rgba(192, 132, 252, 0.14)',
   },
   outro: {
     label: 'Geral',
-    emoji: '📁',
+    
     corBadge: '#94a3b8',
     bgBadge: 'rgba(148, 163, 184, 0.14)',
   },

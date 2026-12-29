@@ -16,7 +16,7 @@ import { buscarMedidas, type RegistroMedida } from '../lib/medidasService'
 import { buscarConsultas, excluirConsulta, TIPOS_CONSULTA_CONFIG, type RegistroConsulta, type TipoConsulta } from '../lib/consultasService'
 import { buscarTemperaturas, buscarMedicamentos, classificarTemperatura, type RegistroTemperatura, type RegistroMedicamento } from '../lib/saudeService'
 import type { TipoModal } from '../components/RegistroModal'
-import { Pencil, RefreshCw, Clock, User, Plus, Paperclip, Stethoscope, Trash2, Eye, FileText } from 'lucide-react'
+import { Pencil, RefreshCw, Clock, User, Plus, Paperclip, Stethoscope, Trash2, Eye, FileText, ScrollText, Ruler, ChartColumn, CloudSun, Timer, Moon, Milk, Droplets, Thermometer, Pill } from 'lucide-react'
 import { useCuidadores } from '../hooks/useCuidadores'
 
 
@@ -35,16 +35,16 @@ type AbaNapper =
   | 'alimentacao'
   | 'fraldas'
 
-const ABAS: { id: AbaNapper; label: string; icon: string }[] = [
-  { id: 'registros', label: 'Histórico', icon: '📜' },
-  { id: 'consultas', label: 'Consultas', icon: '🩺' },
-  { id: 'crescimento', label: 'Crescimento', icon: '📏' },
-  { id: 'resumo', label: 'Resumo', icon: '📊' },
-  { id: 'sonecas', label: 'Sonecas', icon: '⛅' },
-  { id: 'vigilia', label: 'Janelas', icon: '⏱️' },
-  { id: 'noite', label: 'Noite', icon: '🌙' },
-  { id: 'alimentacao', label: 'Alimentação', icon: '🍼' },
-  { id: 'fraldas', label: 'Fraldas', icon: '🩲' },
+const ABAS: { id: AbaNapper; label: string; Icone: typeof ScrollText }[] = [
+  { id: 'registros', label: 'Histórico', Icone: ScrollText },
+  { id: 'consultas', label: 'Consultas', Icone: Stethoscope },
+  { id: 'crescimento', label: 'Crescimento', Icone: Ruler },
+  { id: 'resumo', label: 'Resumo', Icone: ChartColumn },
+  { id: 'sonecas', label: 'Sonecas', Icone: CloudSun },
+  { id: 'vigilia', label: 'Janelas', Icone: Timer },
+  { id: 'noite', label: 'Noite', Icone: Moon },
+  { id: 'alimentacao', label: 'Alimentação', Icone: Milk },
+  { id: 'fraldas', label: 'Fraldas', Icone: Droplets },
 ]
 
 function formatarMinutosEmHoras(totalMin: number): string {
@@ -353,7 +353,6 @@ export default function HistoricoPage() {
     emAndamento?: boolean
     tags: string[]
     observacao?: string | null
-    icone: string
     iconClass: string
     cardClass: string
     metricClass: string
@@ -384,7 +383,7 @@ export default function HistoricoPage() {
         const tags: string[] = []
         if (s.como) tags.push(s.como === 'berco' ? 'Berço' : s.como === 'colo' ? 'Colo' : s.como)
         if (s.humor) {
-          const humorMap: Record<string, string> = { bom_humor: '😄 Bom humor', mau_humor: '🥺 Inquieto', calmo: '😐 Calmo' }
+          const humorMap: Record<string, string> = { bom_humor: 'Bom humor', mau_humor: 'Inquieto', calmo: 'Calmo' }
           if (humorMap[s.humor]) tags.push(humorMap[s.humor])
         }
 
@@ -403,7 +402,6 @@ export default function HistoricoPage() {
           emAndamento,
           tags,
           observacao: s.observacao,
-          icone: ehNoite ? '🌙' : '☀️',
           iconClass: ehNoite ? 'historico-card-icon-noite' : 'historico-card-icon-soneca',
           cardClass: ehNoite ? 'historico-card-sono-noite' : 'historico-card-sono-soneca',
           metricClass: emAndamento ? 'historico-metric-ongoing' : ehNoite ? 'historico-metric-noite' : 'historico-metric-soneca',
@@ -424,7 +422,7 @@ export default function HistoricoPage() {
           const subAceite = partes[2] || ''
           const subNota = partes.slice(3).join(':') || ''
           const labelRefeicao = subRefeicao === 'frutas' ? 'Papinha Doce (Frutas)' : subRefeicao === 'salgada' ? 'Papinha Salgada' : subRefeicao === 'blw' ? 'BLW / Pedaços' : 'Lanchinho'
-          const labelAceite = subAceite === 'tudo' ? 'Comeu tudo 😋' : subAceite === 'boa_parte' ? 'Boa parte 🙂' : subAceite === 'pouco' ? 'Pouco 😐' : subAceite === 'recusou' ? 'Recusou 🥺' : ''
+          const labelAceite = subAceite === 'tudo' ? 'Comeu tudo' : subAceite === 'boa_parte' ? 'Boa parte' : subAceite === 'pouco' ? 'Pouco' : subAceite === 'recusou' ? 'Recusou' : ''
 
           lista.push({
             id: a.id,
@@ -433,10 +431,9 @@ export default function HistoricoPage() {
             titulo: `Sólidos • ${labelRefeicao}`,
             subtitulo: [labelAceite, subNota].filter(Boolean).join(' • ') || 'Alimentação Sólida',
             horarioFormatado: formatHora(a.horario),
-            duracaoStr: labelAceite || '🥣 Papinha',
-            tags: ['🥣 Sólidos', labelRefeicao].filter(Boolean),
+            duracaoStr: labelAceite || 'Papinha',
+            tags: ['Sólidos', labelRefeicao].filter(Boolean),
             observacao: subNota || undefined,
-            icone: '🥣',
             iconClass: 'historico-card-icon-alim-mamadeira',
             cardClass: 'historico-card-alim',
             metricClass: 'historico-metric-alim',
@@ -473,7 +470,6 @@ export default function HistoricoPage() {
           duracaoStr,
           tags,
           observacao: undefined,
-          icone: a.tipo === 'peito' ? '🤱' : '🍼',
           iconClass: a.tipo === 'peito' ? 'historico-card-icon-alim-peito' : 'historico-card-icon-alim-mamadeira',
           cardClass: 'historico-card-alim',
           metricClass: 'historico-metric-alim',
@@ -487,7 +483,7 @@ export default function HistoricoPage() {
     if (filtroCategoria === 'todos' || filtroCategoria === 'fralda') {
       registrosFralda.forEach((f) => {
         const tipoLabel = f.tipo === 'xixi' ? 'Xixi' : f.tipo === 'coco' ? 'Cocô' : 'Mista (Xixi + Cocô)'
-        const duracaoStr = f.tipo === 'xixi' ? '💧 Molhada' : f.tipo === 'coco' ? '💩 Suja' : '💧💩 Mista'
+        const duracaoStr = f.tipo === 'xixi' ? ' Molhada' : f.tipo === 'coco' ? ' Suja' : ' Mista'
 
         const infoAutor = obterInfoAutor(f.registrado_por)
 
@@ -501,7 +497,6 @@ export default function HistoricoPage() {
           duracaoStr,
           tags: [tipoLabel],
           observacao: f.observacao,
-          icone: f.tipo === 'xixi' ? '💧' : f.tipo === 'coco' ? '💩' : '💧',
           iconClass: 'historico-card-icon-fralda',
           cardClass: 'historico-card-fralda',
           metricClass: 'historico-metric-fralda',
@@ -518,9 +513,9 @@ export default function HistoricoPage() {
         if (d.getTime() < corte.getTime() && filtroCategoria !== 'medida') return
 
         const tags: string[] = []
-        if (m.peso_kg) tags.push(`⚖️ ${m.peso_kg} kg`)
-        if (m.altura_cm) tags.push(`📏 ${m.altura_cm} cm`)
-        if (m.perimetro_cefalico_cm) tags.push(`🧠 ${m.perimetro_cefalico_cm} cm`)
+        if (m.peso_kg) tags.push(` ${m.peso_kg} kg`)
+        if (m.altura_cm) tags.push(` ${m.altura_cm} cm`)
+        if (m.perimetro_cefalico_cm) tags.push(` ${m.perimetro_cefalico_cm} cm`)
 
         const infoAutor = m.registrado_por ? obterInfoAutor(m.registrado_por) : null
 
@@ -534,7 +529,6 @@ export default function HistoricoPage() {
           duracaoStr: m.peso_kg ? `${m.peso_kg} kg` : (m.altura_cm ? `${m.altura_cm} cm` : 'Medição'),
           tags,
           observacao: m.observacao,
-          icone: '⚖️',
           iconClass: 'historico-card-icon-medida',
           cardClass: 'historico-card-medida',
           metricClass: 'historico-metric-medida',
@@ -555,8 +549,8 @@ export default function HistoricoPage() {
 
         const tags: string[] = [cfg.label]
         if (c.motivo) tags.push(c.motivo)
-        if (c.peso_kg) tags.push(`⚖️ ${c.peso_kg} kg`)
-        if (c.documento_url) tags.push('📎 Anexo')
+        if (c.peso_kg) tags.push(` ${c.peso_kg} kg`)
+        if (c.documento_url) tags.push(' Anexo')
 
         const infoAutor = c.registrado_por ? obterInfoAutor(c.registrado_por) : null
 
@@ -567,10 +561,9 @@ export default function HistoricoPage() {
           titulo: c.titulo,
           subtitulo: [c.medico_clinica, c.diagnostico ? `Parecer: ${c.diagnostico}` : null].filter(Boolean).join(' • ') || cfg.descricao,
           horarioFormatado: `${new Date(c.data_hora).toLocaleDateString('pt-BR')} às ${formatHora(c.data_hora)}`,
-          duracaoStr: ehEmergencia ? '🚨 Emergência' : '🩺 Consulta',
+          duracaoStr: ehEmergencia ? ' Emergência' : ' Consulta',
           tags,
           observacao: c.observacoes || c.diagnostico,
-          icone: ehEmergencia ? '🚨' : '🩺',
           iconClass: ehEmergencia ? 'historico-card-icon-emergencia' : 'historico-card-icon-consulta',
           cardClass: ehEmergencia ? 'historico-card-emergencia' : 'historico-card-consulta',
           metricClass: ehEmergencia ? 'historico-metric-emergencia' : 'historico-metric-consulta',
@@ -591,7 +584,7 @@ export default function HistoricoPage() {
 
         const status = classificarTemperatura(t.temperatura)
         const tags: string[] = [status.label, t.metodo ? `Medição ${t.metodo}` : 'Axilar']
-        if (t.medicamento_administrado) tags.push(`💊 ${t.medicamento_administrado}`)
+        if (t.medicamento_administrado) tags.push(` ${t.medicamento_administrado}`)
 
         const infoAutor = t.registrado_por ? obterInfoAutor(t.registrado_por) : null
 
@@ -605,7 +598,6 @@ export default function HistoricoPage() {
           duracaoStr: `${t.temperatura.toFixed(1).replace('.', ',')}°C`,
           tags,
           observacao: t.observacao,
-          icone: '🌡️',
           iconClass: 'historico-card-icon-emergencia',
           cardClass: 'historico-card-emergencia',
           metricClass: 'historico-metric-emergencia',
@@ -634,7 +626,6 @@ export default function HistoricoPage() {
           duracaoStr: m.dosagem,
           tags,
           observacao: m.observacao,
-          icone: '💊',
           iconClass: 'historico-card-icon-consulta',
           cardClass: 'historico-card-consulta',
           metricClass: 'historico-metric-consulta',
@@ -703,7 +694,7 @@ export default function HistoricoPage() {
         <div className="napper-trends-header">
           <div className="napper-trends-title-row">
             <div>
-              <h1 className="napper-trends-title">Tendências & Estatísticas</h1>
+              <h1 className="napper-trends-title">Histórico</h1>
               <p className="napper-trends-desc">
                 Padrões de sono e atividades da {bebeAtivo?.nome ?? 'Mariana'}
               </p>
@@ -747,7 +738,7 @@ export default function HistoricoPage() {
                 className={`napper-tab-pill ${abaAtiva === a.id ? 'napper-tab-pill-ativo' : ''}`}
                 onClick={() => setAbaAtiva(a.id)}
               >
-                <span className="napper-tab-ico">{a.icon}</span>
+                <span className="napper-tab-ico"><a.Icone size={18} /></span>
                 <span>{a.label}</span>
               </button>
             ))}
@@ -815,7 +806,7 @@ export default function HistoricoPage() {
                 <div className="consultas-lista">
                   {registrosConsultas.length === 0 ? (
                     <div className="historico-vazio-card" style={{ padding: '2.5rem 1.5rem' }}>
-                      <span className="vazio-emoji">🩺</span>
+                      <span className="vazio-emoji"><Stethoscope size={36} /></span>
                       <h4>Nenhuma consulta registrada</h4>
                       <p>Cadastre as consultas de rotina (puericultura) ou idas ao pronto-socorro com fotos de receitas e exames.</p>
                       <button
@@ -866,7 +857,6 @@ export default function HistoricoPage() {
                                 border: `1px solid ${cfg.corBadge}40`,
                               }}
                             >
-                              <span>{cfg.emoji}</span>
                               <span>{cfg.label}</span>
                             </span>
                           </div>
@@ -891,17 +881,17 @@ export default function HistoricoPage() {
                           {/* Observações */}
                           {c.observacoes && (
                             <div className="consulta-obs-box">
-                              <p>💬 &ldquo;{c.observacoes}&rdquo;</p>
+                              <p> &ldquo;{c.observacoes}&rdquo;</p>
                             </div>
                           )}
 
                           {/* Medidas aferidas */}
                           {(c.peso_kg || c.altura_cm || c.perimetro_cefalico_cm) && (
                             <div className="consulta-medidas-row">
-                              {c.peso_kg && <span className="chip-medida">⚖️ {c.peso_kg} kg</span>}
-                              {c.altura_cm && <span className="chip-medida">📏 {c.altura_cm} cm</span>}
+                              {c.peso_kg && <span className="chip-medida"> {c.peso_kg} kg</span>}
+                              {c.altura_cm && <span className="chip-medida"> {c.altura_cm} cm</span>}
                               {c.perimetro_cefalico_cm && (
-                                <span className="chip-medida">🧠 {c.perimetro_cefalico_cm} cm</span>
+                                <span className="chip-medida"> {c.perimetro_cefalico_cm} cm</span>
                               )}
                             </div>
                           )}
@@ -990,7 +980,7 @@ export default function HistoricoPage() {
                         <span className="trend-card-unit">/ dia</span>
                       </h2>
                     </div>
-                    <span className="trend-card-icon">💤</span>
+                    <span className="trend-card-icon"><Moon size={22} /></span>
                   </div>
 
                   {/* Gráfico de Barras dos Dias */}
@@ -1022,7 +1012,7 @@ export default function HistoricoPage() {
                       <span className="trend-card-label">Distribuição do Sono</span>
                       <h3 className="trend-card-title">Diurno vs. Noturno</h3>
                     </div>
-                    <span className="trend-card-icon">🌓</span>
+                    <span className="trend-card-icon"><CloudSun size={22} /></span>
                   </div>
 
                   <div className="napper-donut-container">
@@ -1211,15 +1201,15 @@ export default function HistoricoPage() {
                   <div className="napper-chips-grid-3" style={{ marginTop: '0.75rem' }}>
                     <div className="napper-mini-stat">
                       <span className="napper-mini-stat-num">{estatisticas.fraldasXixi}</span>
-                      <span className="napper-mini-stat-label">💧 Xixi</span>
+                      <span className="napper-mini-stat-label"> Xixi</span>
                     </div>
                     <div className="napper-mini-stat">
                       <span className="napper-mini-stat-num">{estatisticas.fraldasCoco}</span>
-                      <span className="napper-mini-stat-label">💩 Cocô</span>
+                      <span className="napper-mini-stat-label"> Cocô</span>
                     </div>
                     <div className="napper-mini-stat">
                       <span className="napper-mini-stat-num">{estatisticas.fraldasAmbos}</span>
-                      <span className="napper-mini-stat-label">💧💩 Mista</span>
+                      <span className="napper-mini-stat-label"> Mista</span>
                     </div>
                   </div>
                 </div>
@@ -1235,12 +1225,12 @@ export default function HistoricoPage() {
                 <div className="historico-filter-chips">
                   {[
                     { id: 'todos', label: 'Todos', count: registrosSono.length + registrosAlim.length + registrosFralda.length + registrosMedidas.length + registrosConsultas.length + registrosTemperaturas.length + registrosMedicamentos.length },
-                    { id: 'sono', label: '💤 Sono', count: registrosSono.length },
-                    { id: 'alim', label: '🍼 Alimentação', count: registrosAlim.length },
-                    { id: 'fralda', label: '🩲 Fraldas', count: registrosFralda.length },
-                    { id: 'saude', label: '💊 Saúde & Febre', count: registrosTemperaturas.length + registrosMedicamentos.length },
-                    { id: 'medida', label: '📏 Medidas', count: registrosMedidas.length },
-                    { id: 'consulta', label: '🩺 Consultas', count: registrosConsultas.length },
+                    { id: 'sono', label: ' Sono', count: registrosSono.length },
+                    { id: 'alim', label: ' Alimentação', count: registrosAlim.length },
+                    { id: 'fralda', label: ' Fraldas', count: registrosFralda.length },
+                    { id: 'saude', label: ' Saúde & Febre', count: registrosTemperaturas.length + registrosMedicamentos.length },
+                    { id: 'medida', label: ' Medidas', count: registrosMedidas.length },
+                    { id: 'consulta', label: ' Consultas', count: registrosConsultas.length },
                   ].map((f) => (
                     <button
                       key={f.id}
@@ -1257,7 +1247,7 @@ export default function HistoricoPage() {
                 <div className="historico-timeline-wrap">
                   {gruposPorDia.length === 0 ? (
                     <div className="historico-vazio-card">
-                      <span className="vazio-emoji">📋</span>
+                      <span className="vazio-emoji"><ScrollText size={36} /></span>
                       <h4>Nenhuma atividade registrada</h4>
                       <p>Não encontramos registros para este filtro no período de {diasFiltro} dias.</p>
                     </div>
@@ -1266,7 +1256,7 @@ export default function HistoricoPage() {
                       <div key={diaKey} className="historico-day-group">
                         <div className="historico-day-header">
                           <span className="historico-day-title">
-                            📅 {grupo.diaFormatado}
+                             {grupo.diaFormatado}
                           </span>
                           <span className="historico-day-badge">
                             {grupo.eventos.length} {grupo.eventos.length === 1 ? 'atividade' : 'atividades'}
@@ -1295,7 +1285,13 @@ export default function HistoricoPage() {
                               whileTap={{ scale: 0.98 }}
                             >
                               <div className={`historico-card-icon-wrap ${ev.iconClass}`}>
-                                {ev.icone}
+                                {ev.categoria === 'sono' ? <Moon size={20} />
+                                  : ev.categoria === 'amamentacao' ? <Milk size={20} />
+                                  : ev.categoria === 'fralda' ? <Droplets size={20} />
+                                  : ev.categoria === 'medida' ? <Ruler size={20} />
+                                  : ev.categoria === 'temperatura' ? <Thermometer size={20} />
+                                  : ev.categoria === 'medicamento' ? <Pill size={20} />
+                                  : <Stethoscope size={20} />}
                               </div>
 
                               <div className="historico-card-body">
@@ -1328,7 +1324,7 @@ export default function HistoricoPage() {
 
                                 {ev.observacao && (
                                   <p className="historico-card-obs" title={ev.observacao}>
-                                    💬 &ldquo;{ev.observacao}&rdquo;
+                                     &ldquo;{ev.observacao}&rdquo;
                                   </p>
                                 )}
 

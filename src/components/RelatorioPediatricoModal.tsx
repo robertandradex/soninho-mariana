@@ -88,7 +88,7 @@ export default function RelatorioPediatricoModal({ onFechar }: Props) {
         <div className="relatorio-modal-header no-print">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '1.2rem' }}>🩺</span>
+              <Baby size={24} />
               <h2 className="relatorio-modal-title">Relatório de Consulta Pediátrica</h2>
             </div>
             <p className="relatorio-modal-sub">
@@ -333,7 +333,7 @@ export default function RelatorioPediatricoModal({ onFechar }: Props) {
               {/* Tabela de Evolução do Crescimento */}
               <section className="relatorio-secao">
                 <h3 className="relatorio-secao-titulo">
-                  <span>⚖️</span> Tabela de Evolução Física & Ganho Ponderal
+                  <Scale size={18} /> Tabela de Evolução Física & Ganho Ponderal
                 </h3>
 
                 {relatorio.crescimento.historicoMedidas.length === 0 ? (
@@ -391,7 +391,7 @@ export default function RelatorioPediatricoModal({ onFechar }: Props) {
               {/* Status de Vacinação */}
               <section className="relatorio-secao">
                 <h3 className="relatorio-secao-titulo">
-                  <span>💉</span> Acompanhamento Vacinal
+                  <Heart size={18} /> Acompanhamento Vacinal
                 </h3>
                 <div className="relatorio-vacinas-grid">
                   <div>
@@ -442,7 +442,7 @@ export default function RelatorioPediatricoModal({ onFechar }: Props) {
               {relatorio.documentos.length > 0 && (
                 <section className="relatorio-secao">
                   <h3 className="relatorio-secao-titulo">
-                    <span>📑</span> Exames e Prescrições Recentes Anexados
+                    <FileSpreadsheet size={18} /> Exames e Prescrições Recentes Anexados
                   </h3>
                   <div className="relatorio-docs-grid">
                     {relatorio.documentos.slice(0, 6).map((doc, idx) => (

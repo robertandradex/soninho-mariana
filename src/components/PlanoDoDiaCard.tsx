@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { Baby, CalendarClock, Info } from 'lucide-react'
+import { Baby, CalendarClock, Info, Milk, Moon, CloudSun } from 'lucide-react'
 import type { PlanoDoDia } from '../lib/motorPlanoDia'
 import type { PrevisaoFome } from '../lib/motorFome'
 
@@ -51,7 +51,7 @@ export default function PlanoDoDiaCard({ plano, fome }: Props) {
       {/* Fome */}
       {fome && (
         <div className="plano-fome" style={{ borderColor: `${fome.cor}55`, background: `${fome.cor}14` }}>
-          <div className="plano-fome-ico">🍼</div>
+          <div className="plano-fome-ico"><Milk size={22} /></div>
           <div className="plano-fome-body">
             <div className="plano-fome-top">
               <strong>Próxima mamada ~{fome.proximaHoraStr}</strong>
@@ -85,7 +85,9 @@ export default function PlanoDoDiaCard({ plano, fome }: Props) {
             >
               <span className="plano-item-hora">{hhmm(item.inicio)}</span>
               <span className="plano-item-linha" aria-hidden="true">
-                <span className="plano-item-bolinha">{item.emoji}</span>
+                <span className="plano-item-bolinha">
+                  {item.tipo === 'mamada' ? <Milk size={15} /> : item.tipo === 'noite' ? <Moon size={15} /> : <CloudSun size={15} />}
+                </span>
               </span>
               <div className="plano-item-corpo">
                 <strong>{item.titulo}</strong>

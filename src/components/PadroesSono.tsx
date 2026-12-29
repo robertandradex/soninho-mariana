@@ -3,6 +3,7 @@ import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import type { RegistroSono } from '../types'
+import { Moon } from 'lucide-react'
 
 interface DiaSono {
   data: string
@@ -157,8 +158,8 @@ export default function PadroesSono() {
           <p className="padroes-tooltip-data">{diaHover.label}</p>
           {diaHover.temDados ? (
             <>
-              <p>🌙 Noite: <strong>{formatarHoras(diaHover.sonoNoiteMin)}</strong></p>
-              <p>☀️ Sonecas: <strong>{formatarHoras(diaHover.sonoSonecaMin)}</strong></p>
+              <p> Noite: <strong>{formatarHoras(diaHover.sonoNoiteMin)}</strong></p>
+              <p> Sonecas: <strong>{formatarHoras(diaHover.sonoSonecaMin)}</strong></p>
               <p style={{ borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 4, marginTop: 4 }}>
                 Total: <strong style={{ color: 'var(--purple-400)' }}>{formatarHoras(diaHover.totalMin)}</strong>
               </p>
@@ -290,7 +291,7 @@ export default function PadroesSono() {
 
       {!loading && diasComDados.length === 0 && (
         <div className="historico-vazio" style={{ marginTop: '1.5rem' }}>
-          <span style={{ fontSize: '2.5rem' }}>📊</span>
+          <Moon size={36} />
           <p>Sem dados suficientes ainda.</p>
           <p style={{ fontSize: '0.78rem' }}>Registre alguns dias de sono para ver os gráficos.</p>
         </div>

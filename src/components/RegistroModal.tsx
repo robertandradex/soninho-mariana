@@ -6,6 +6,7 @@ import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 import type { RegistroSono, RegistroAmamentacao, RegistroFralda, RegistroOrdenha } from '../types'
 import { X, Check, Trash2 } from 'lucide-react'
+import Icone, { type NomeIcone } from './Icone'
 
 // -----------------------------------------------------------------------
 // Tipos suportados pelo modal
@@ -94,6 +95,8 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
   const ladoTocadoRef = useRef(false)
   const [duracaoMin, setDuracaoMin] = useState('')
   const [volumeMl, setVolumeMl] = useState('')
+  const volumeTocadoRef = useRef(false)
+  const [ultimoVolumeMl, setUltimoVolumeMl] = useState<number | null>(null)
   const [origemMamadeira, setOrigemMamadeira] = useState<'formula' | 'ordenhado'>('formula')
   // --- sólidos / introdução alimentar ---
   const [tipoSolidos, setTipoSolidos] = useState<'frutas' | 'salgada' | 'blw' | 'lanche'>('frutas')
@@ -189,6 +192,32 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
         if (!ativo || ladoTocadoRef.current) return
         if (data?.lado === 'esquerdo') setLado('direito')
         else if (data?.lado === 'direito') setLado('esquerdo')
+      })
+    return () => {
+      ativo = false
+    }
+  }, [config, bebeAtivoIdModal])
+
+  // Mamadeira nova: pré-preenche com a última quantidade real registrada
+  // (editável; se a pessoa já tocou no campo, não sobrescreve).
+  useEffect(() => {
+    if (config.modo !== 'criar' || config.categoria !== 'alimentacao') return
+    if (!bebeAtivoIdModal) return
+    let ativo = true
+    supabase
+      .from('amamentacao')
+      .select('volume_ml')
+      .eq('bebe_id', bebeAtivoIdModal)
+      .eq('tipo', 'mamadeira')
+      .not('volume_ml', 'is', null)
+      .gt('volume_ml', 0)
+      .order('horario', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!ativo || !data?.volume_ml) return
+        setUltimoVolumeMl(data.volume_ml)
+        if (!volumeTocadoRef.current) setVolumeMl(String(data.volume_ml))
       })
     return () => {
       ativo = false
@@ -562,38 +591,38 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
 
   // Título e Ícone do modal
   const obterTituloModal = () => {
-    if (config.modo === 'acordar') return { icone: '☀️', titulo: 'Mariana Acordou' }
+    if (config.modo === 'acordar') return { icone: 'sun' as NomeIcone, titulo: 'Mariana Acordou' }
     if (config.modo === 'criar') {
       if (config.categoria === 'sono') {
         return config.subTipo === 'noite'
-          ? { icone: '🌅', titulo: 'Hora de Dormir' }
-          : { icone: '⛅', titulo: 'Soneca' }
+          ? { icone: 'moon' as NomeIcone, titulo: 'Hora de Dormir' }
+          : { icone: 'moon' as NomeIcone, titulo: 'Soneca' }
       }
       if (config.categoria === 'alimentacao') {
         return tipoAlim === 'peito'
-          ? { icone: '🤱', titulo: 'Amamentação' }
+          ? { icone: 'baby' as NomeIcone, titulo: 'Amamentação' }
           : tipoAlim === 'solidos'
-          ? { icone: '🥣', titulo: 'Sólidos / Papinha' }
-          : { icone: '🍼', titulo: 'Mamadeira' }
+          ? { icone: 'baby' as NomeIcone, titulo: 'Sólidos / Papinha' }
+          : { icone: 'drop' as NomeIcone, titulo: 'Mamadeira' }
       }
-      if (config.categoria === 'fralda') return { icone: '🩲', titulo: 'Troca de Fralda' }
-      if (config.categoria === 'ordenha') return { icone: '🥛', titulo: 'Ordenha de Leite' }
+      if (config.categoria === 'fralda') return { icone: 'drop' as NomeIcone, titulo: 'Troca de Fralda' }
+      if (config.categoria === 'ordenha') return { icone: 'drop' as NomeIcone, titulo: 'Ordenha de Leite' }
     }
-    return { icone: '✏️', titulo: 'Editar Registro' }
+    return { icone: 'clock' as NomeIcone, titulo: 'Editar Registro' }
   }
 
   const { icone, titulo } = obterTituloModal()
 
   // Opções de "Como dormiu" estilo Napper
   const OPCOES_COMO = [
-    { id: 'berco', label: 'Na cama / berço', emoji: '🛏️' },
-    { id: 'colo', label: 'No braço / colo', emoji: '🫂' },
-    { id: 'peito', label: 'Amamentação', emoji: '🤱' },
-    { id: 'cama_compartilhada', label: 'Ao meu lado', emoji: '🛌' },
-    { id: 'mamadeira', label: 'Mamadeira', emoji: '🍼' },
-    { id: 'carrinho', label: 'Carrinho de bebê', emoji: '🛒' },
-    { id: 'carro', label: 'No carro', emoji: '🚗' },
-    { id: 'balanco', label: 'Balanço', emoji: '🧺' },
+    { id: 'berco', label: 'Na cama / berço', emoji: '' },
+    { id: 'colo', label: 'No braço / colo', emoji: '' },
+    { id: 'peito', label: 'Amamentação', emoji: '' },
+    { id: 'cama_compartilhada', label: 'Ao meu lado', emoji: '' },
+    { id: 'mamadeira', label: 'Mamadeira', emoji: '' },
+    { id: 'carrinho', label: 'Carrinho de bebê', emoji: '' },
+    { id: 'carro', label: 'No carro', emoji: '' },
+    { id: 'balanco', label: 'Balanço', emoji: '' },
   ]
 
   const modalContent = (
@@ -618,7 +647,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
         {/* Topo do modal */}
         <div className="modal-topo">
           <div className="modal-titulo-wrap">
-            <span className="modal-topo-icon">{icone}</span>
+            <span className="modal-topo-icon"><Icone nome={icone} tamanho={26} /></span>
             <h2 className="modal-titulo">{titulo}</h2>
           </div>
           <button className="modal-btn-fechar" onClick={onFechar} aria-label="Fechar">
@@ -662,9 +691,9 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                     <label className="modal-label">Humor ao acordar</label>
                     <div className="napper-chips-grid-3">
                       {[
-                        { id: 'mau_humor', label: 'Mau humor', emoji: '🥺' },
-                        { id: 'neutro', label: 'Neutro(a)', emoji: '😐' },
-                        { id: 'bom_humor', label: 'Bom humor', emoji: '😄' },
+                        { id: 'mau_humor', label: 'Mau humor', emoji: '' },
+                        { id: 'neutro', label: 'Neutro(a)', emoji: '' },
+                        { id: 'bom_humor', label: 'Bom humor', emoji: '' },
                       ].map((h) => (
                         <button
                           key={h.id}
@@ -672,7 +701,6 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                           className={`napper-chip-card ${sonoHumor === h.id ? 'napper-chip-ativo' : ''}`}
                           onClick={() => setSonoHumor(h.id)}
                         >
-                          <span className="napper-chip-emoji">{h.emoji}</span>
                           <span className="napper-chip-text">{h.label}</span>
                         </button>
                       ))}
@@ -684,8 +712,8 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                     <label className="modal-label">Como acordou?</label>
                     <div className="napper-chips-grid-2">
                       {[
-                        { id: 'natural', label: 'Acordou naturalmente', emoji: '⛅' },
-                        { id: 'interrompido', label: 'Criança acordada', emoji: '🔔' },
+                        { id: 'natural', label: 'Acordou naturalmente', emoji: '' },
+                        { id: 'interrompido', label: 'Criança acordada', emoji: '' },
                       ].map((c) => (
                         <button
                           key={c.id}
@@ -693,7 +721,6 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                           className={`napper-chip-card ${sonoComoAcordou === c.id ? 'napper-chip-ativo' : ''}`}
                           onClick={() => setSonoComoAcordou(c.id)}
                         >
-                          <span className="napper-chip-emoji">{c.emoji}</span>
                           <span className="napper-chip-text">{c.label}</span>
                         </button>
                       ))}
@@ -727,14 +754,14 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                       className={`ob-chip ${sonoTipo === 'soneca' ? 'ob-chip-ativo' : ''}`}
                       onClick={() => setSonoTipo('soneca')}
                     >
-                      ⛅ Soneca
+                       Soneca
                     </button>
                     <button
                       type="button"
                       className={`ob-chip ${sonoTipo === 'noite' ? 'ob-chip-ativo' : ''}`}
                       onClick={() => setSonoTipo('noite')}
                     >
-                      🌅 Hora de dormir
+                       Hora de dormir
                     </button>
                   </div>
 
@@ -750,7 +777,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                           setSonoFim('')
                         }}
                       >
-                        <span className="napper-chip-emoji">😴</span>
+                        <span className="napper-chip-emoji"><Icone nome="moon" tamanho={24} /></span>
                         <span className="napper-chip-text">Ainda está dormindo</span>
                       </button>
                       <button
@@ -761,7 +788,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                           if (!sonoFim) aplicarDuracaoSono(45)
                         }}
                       >
-                        <span className="napper-chip-emoji">☀️</span>
+                        <span className="napper-chip-emoji"><Icone nome="sun" tamanho={24} /></span>
                         <span className="napper-chip-text">Já acordou</span>
                       </button>
                     </div>
@@ -871,8 +898,8 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                     <label className="modal-label">Como foi para pegar no sono?</label>
                     <div className="napper-chips-grid-2">
                       {[
-                        { id: 'demorou', label: 'Demorou para dormir', emoji: '⏰' },
-                        { id: 'irritada', label: 'Chateadinha(o)', emoji: '🥺' },
+                        { id: 'demorou', label: 'Demorou para dormir', emoji: '' },
+                        { id: 'irritada', label: 'Chateadinha(o)', emoji: '' },
                       ].map((d) => (
                         <button
                           key={d.id}
@@ -880,7 +907,6 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                           className={`napper-chip-card ${sonoDificuldade === d.id ? 'napper-chip-ativo' : ''}`}
                           onClick={() => setSonoDificuldade(sonoDificuldade === d.id ? 'normal' : d.id)}
                         >
-                          <span className="napper-chip-emoji">{d.emoji}</span>
                           <span className="napper-chip-text">{d.label}</span>
                         </button>
                       ))}
@@ -898,7 +924,6 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                           className={`napper-chip-card ${sonoComo === c.id ? 'napper-chip-ativo' : ''}`}
                           onClick={() => setSonoComo(c.id)}
                         >
-                          <span className="napper-chip-emoji">{c.emoji}</span>
                           <span className="napper-chip-text">{c.label}</span>
                         </button>
                       ))}
@@ -911,9 +936,9 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                       <label className="modal-label">Humor ao acordar</label>
                       <div className="napper-chips-grid-3">
                         {[
-                          { id: 'mau_humor', label: 'Mau humor', emoji: '🥺' },
-                          { id: 'neutro', label: 'Neutro(a)', emoji: '😐' },
-                          { id: 'bom_humor', label: 'Bom humor', emoji: '😄' },
+                          { id: 'mau_humor', label: 'Mau humor', emoji: '' },
+                          { id: 'neutro', label: 'Neutro(a)', emoji: '' },
+                          { id: 'bom_humor', label: 'Bom humor', emoji: '' },
                         ].map((h) => (
                           <button
                             key={h.id}
@@ -921,7 +946,6 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                             className={`napper-chip-card ${sonoHumor === h.id ? 'napper-chip-ativo' : ''}`}
                             onClick={() => setSonoHumor(h.id)}
                           >
-                            <span className="napper-chip-emoji">{h.emoji}</span>
                             <span className="napper-chip-text">{h.label}</span>
                           </button>
                         ))}
@@ -955,21 +979,21 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                       className={`ob-chip ${tipoAlim === 'mamadeira' ? 'ob-chip-ativo' : ''}`}
                       onClick={() => setTipoAlim('mamadeira')}
                     >
-                      🍼 Mamadeira
+                       Mamadeira
                     </button>
                     <button
                       type="button"
                       className={`ob-chip ${tipoAlim === 'peito' ? 'ob-chip-ativo' : ''}`}
                       onClick={() => setTipoAlim('peito')}
                     >
-                      🤱 Amamentação (Peito)
+                       Amamentação (Peito)
                     </button>
                     <button
                       type="button"
                       className={`ob-chip ${tipoAlim === 'solidos' ? 'ob-chip-ativo' : ''}`}
                       onClick={() => setTipoAlim('solidos')}
                     >
-                      🥣 Sólidos (Papinha)
+                       Sólidos (Papinha)
                     </button>
                   </div>
 
@@ -1040,10 +1064,10 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                       <label className="modal-label">Tipo de Refeição</label>
                       <div className="modal-chips">
                         {[
-                          { id: 'frutas' as const, label: '🍌 Papinha Doce (Frutas)' },
-                          { id: 'salgada' as const, label: '🍲 Papinha Salgada (Almoço/Jantar)' },
-                          { id: 'blw' as const, label: '🥦 BLW / Pedaços' },
-                          { id: 'lanche' as const, label: '🥣 Lanchinho' },
+                          { id: 'frutas' as const, label: ' Papinha Doce (Frutas)' },
+                          { id: 'salgada' as const, label: ' Papinha Salgada (Almoço/Jantar)' },
+                          { id: 'blw' as const, label: ' BLW / Pedaços' },
+                          { id: 'lanche' as const, label: ' Lanchinho' },
                         ].map((r) => (
                           <button
                             key={r.id}
@@ -1060,10 +1084,10 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                       <label className="modal-label" style={{ marginTop: '0.6rem' }}>Aceitação da Refeição</label>
                       <div className="napper-chips-grid-2">
                         {[
-                          { id: 'tudo' as const, label: 'Comeu tudo', emoji: '😋' },
-                          { id: 'boa_parte' as const, label: 'Comeu boa parte', emoji: '🙂' },
-                          { id: 'pouco' as const, label: 'Comeu só um pouco', emoji: '😐' },
-                          { id: 'recusou' as const, label: 'Recusou / Não quis', emoji: '🥺' },
+                          { id: 'tudo' as const, label: 'Comeu tudo', emoji: '' },
+                          { id: 'boa_parte' as const, label: 'Comeu boa parte', emoji: '' },
+                          { id: 'pouco' as const, label: 'Comeu só um pouco', emoji: '' },
+                          { id: 'recusou' as const, label: 'Recusou / Não quis', emoji: '' },
                         ].map((ac) => (
                           <button
                             key={ac.id}
@@ -1071,7 +1095,6 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                             className={`napper-chip-card ${aceitacaoSolidos === ac.id ? 'napper-chip-ativo' : ''}`}
                             onClick={() => setAceitacaoSolidos(ac.id)}
                           >
-                            <span className="napper-chip-emoji">{ac.emoji}</span>
                             <span className="napper-chip-text">{ac.label}</span>
                           </button>
                         ))}
@@ -1149,13 +1172,21 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                       </div>
 
                       <label className="modal-label">Volume (ml)</label>
+                      {ultimoVolumeMl !== null && config.modo === 'criar' && (
+                        <p className="rm-campo-dica">
+                          Última mamadeira: {ultimoVolumeMl} ml — já preenchido, edite se mudou.
+                        </p>
+                      )}
                       <div className="napper-quick-num-row">
-                        {['60', '90', '120', '150'].map((v) => (
+                        {[...new Set([
+                          ...(ultimoVolumeMl !== null ? [String(ultimoVolumeMl)] : []),
+                          '90', '120', '150', '180', '210',
+                        ])].slice(0, 5).map((v) => (
                           <button
                             key={v}
                             type="button"
                             className={`napper-quick-num-btn ${volumeMl === v ? 'active' : ''}`}
-                            onClick={() => setVolumeMl(v)}
+                            onClick={() => { volumeTocadoRef.current = true; setVolumeMl(v) }}
                           >
                             {v} ml
                           </button>
@@ -1168,7 +1199,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                         step="5"
                         placeholder="ex: 120"
                         value={volumeMl}
-                        onChange={(e) => setVolumeMl(e.target.value)}
+                        onChange={(e) => { volumeTocadoRef.current = true; setVolumeMl(e.target.value) }}
                         className="ob-input"
                       />
                     </>
@@ -1186,9 +1217,9 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                     <label className="modal-label">Conteúdo da Fralda</label>
                     <div className="napper-chips-grid-3">
                       {[
-                        { v: 'xixi' as const, label: '💧 Xixi', desc: 'Molhada' },
-                        { v: 'coco' as const, label: '💩 Cocô', desc: 'Suja' },
-                        { v: 'ambos' as const, label: '💧💩 Mista', desc: 'Ambos' },
+                        { v: 'xixi' as const, label: 'Xixi', desc: 'Molhada' },
+                        { v: 'coco' as const, label: 'Cocô', desc: 'Suja' },
+                        { v: 'ambos' as const, label: 'Mista', desc: 'Xixi e cocô' },
                       ].map(({ v, label, desc }) => (
                         <button
                           key={v}
@@ -1196,8 +1227,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                           className={`napper-chip-card ${tipoFralda === v ? 'napper-chip-ativo' : ''}`}
                           onClick={() => setTipoFralda(v)}
                         >
-                          <span className="napper-chip-emoji">{label.split(' ')[0]}</span>
-                          <span className="napper-chip-text">{label.split(' ')[1]}</span>
+                          <span className="napper-chip-text">{label}</span>
                           <span className="napper-chip-sub">{desc}</span>
                         </button>
                       ))}
@@ -1325,7 +1355,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                 {loading ? (
                   <span className="auth-spinner" />
                 ) : config.modo === 'acordar' ? (
-                  'Confirmar que Acordou ☀️'
+                  'Confirmar que Acordou '
                 ) : config.modo === 'editar' ? (
                   'Salvar Alterações'
                 ) : (

@@ -208,7 +208,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                     ))}
                   </div>
                 </div>
-                <h1 className="ob-titulo">Olá! Vamos sincronizar o relógio interno da Mariana 🌙</h1>
+                <h1 className="ob-titulo">Olá! Vamos sincronizar o relógio interno da Mariana </h1>
                 <p className="ob-descricao">
                   Bebês têm um ritmo circadiano próprio. Ao registrar os horários de sono,
                   o app aprende o padrão da Mariana e prevê as próximas janelas de sono com
@@ -313,7 +313,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                       className={`ob-chip ${dados.genero === g ? 'ob-chip-ativo' : ''}`}
                       onClick={() => atualizar('genero', g)}
                     >
-                      {g === 'menina' ? '👧 Menina' : '👦 Menino'}
+                      {g === 'menina' ? ' Menina' : ' Menino'}
                     </button>
                   ))}
                 </div>
@@ -344,7 +344,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                 />
                 <p className="ob-label" style={{ marginTop: '1.5rem' }}>Você é...</p>
                 <div className="ob-opcoes-row">
-                  {([['mae', '🤱 Mamãe'], ['pai', '👨 Papai'], ['outro', '💜 Outro']] as const).map(([v, label]) => (
+                  {([['mae', ' Mamãe'], ['pai', ' Papai'], ['outro', ' Outro']] as const).map(([v, label]) => (
                     <button
                       key={v}
                       id={`ob-btn-papel-${v}`}
@@ -380,7 +380,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                     className={`ob-opcao-card ${dados.primeiroFilho === true ? 'ob-opcao-ativa' : ''}`}
                     onClick={() => { atualizar('primeiroFilho', true); avancar() }}
                   >
-                    <span style={{ fontSize: '2rem' }}>🌟</span>
+                    <Baby size={32} />
                     <span>Sim, primeiro filho</span>
                   </button>
                   <button
@@ -388,7 +388,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                     className={`ob-opcao-card ${dados.primeiroFilho === false ? 'ob-opcao-ativa' : ''}`}
                     onClick={() => { atualizar('primeiroFilho', false); avancar() }}
                   >
-                    <span style={{ fontSize: '2rem' }}>👨‍👩‍👧</span>
+                    <Heart size={32} />
                     <span>Já temos filhos</span>
                   </button>
                 </div>
@@ -406,10 +406,10 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                 <p className="ob-label">Aleitamento</p>
                 <div className="ob-chips-row">
                   {([
-                    ['exclusivo', '🤱 Exclusivo'],
-                    ['misto', '🍼 Misto'],
-                    ['formula', '🧴 Fórmula'],
-                    ['nenhum', '❌ Nenhum'],
+                    ['exclusivo', ' Exclusivo'],
+                    ['misto', ' Misto'],
+                    ['formula', ' Fórmula'],
+                    ['nenhum', ' Nenhum'],
                   ] as const).map(([v, label]) => (
                     <button
                       key={v}
@@ -464,7 +464,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
             {passo === 6 && (
               <div className="ob-passo-conteudo">
                 <Clock className="ob-icone-topo" />
-                <h2 className="ob-titulo">Primeira missão 🎯</h2>
+                <h2 className="ob-titulo">Primeira missão </h2>
                 <p className="ob-descricao">
                   Que horas a {dados.nomeBebe || 'bebê'} acordou hoje de manhã?
                   Isso nos permite fazer a primeira previsão do dia já!
@@ -490,7 +490,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                     disabled={loading}
                   >
                     {loading ? <span className="auth-spinner" /> : (
-                      <>{dados.primeiroFilho ? '🌟' : '✨'} Começar!</>
+                      <>{dados.primeiroFilho ? '' : ''} Começar!</>
                     )}
                   </button>
                 </div>

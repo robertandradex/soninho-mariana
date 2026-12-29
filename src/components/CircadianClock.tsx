@@ -272,7 +272,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
                     fontWeight="600"
                     fontFamily="'Outfit', sans-serif"
                   >
-                    ⛅ {s.horaInicioPrevista}
+                    {s.horaInicioPrevista}
                   </text>
                 </g>
               </g>
@@ -297,9 +297,13 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
           <g transform={`translate(${badgeAcordouPos.x}, ${badgeAcordouPos.y})`}>
             <circle r={14} fill="#271c08" stroke="#fbbf24" strokeWidth={1.8} />
             <circle r={11} fill="#f59e0b" opacity={0.3} />
-            <text x={0} y={4} textAnchor="middle" fontSize="11">
-              ☀️
-            </text>
+            <g stroke="#fbbf24" strokeWidth={1.6} strokeLinecap="round">
+              <circle r={4} fill="#fbbf24" stroke="none" />
+              <line x1={0} y1={-8} x2={0} y2={-6} /><line x1={0} y1={6} x2={0} y2={8} />
+              <line x1={-8} y1={0} x2={-6} y2={0} /><line x1={6} y1={0} x2={8} y2={0} />
+              <line x1={-5.6} y1={-5.6} x2={-4.2} y2={-4.2} /><line x1={4.2} y1={4.2} x2={5.6} y2={5.6} />
+              <line x1={5.6} y1={-5.6} x2={4.2} y2={-4.2} /><line x1={-4.2} y1={4.2} x2={-5.6} y2={5.6} />
+            </g>
             <text
               x={0}
               y={24}
@@ -317,9 +321,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
           <g transform={`translate(${badgeDormirPos.x}, ${badgeDormirPos.y})`}>
             <circle r={14} fill="#23142e" stroke="#f97316" strokeWidth={1.8} />
             <circle r={11} fill="#ea580c" opacity={0.3} />
-            <text x={0} y={4} textAnchor="middle" fontSize="11">
-              🌅
-            </text>
+            <path d="M6,-7 A8,8 0 1,0 6,7 A6.5,6.5 0 1,1 6,-7" fill="#fb923c" />
             <text
               x={0}
               y={24}

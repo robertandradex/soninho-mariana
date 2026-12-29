@@ -185,7 +185,6 @@ export default function DocumentosTab() {
                   : undefined
               }
             >
-              <span>{cfg.emoji}</span>
               <span>{cfg.label}</span>
               {qtd > 0 && <span className="doc-filter-count">{qtd}</span>}
             </button>
@@ -202,7 +201,7 @@ export default function DocumentosTab() {
       ) : documentosFiltrados.length === 0 ? (
         <div className="doc-empty-state">
           <div className="doc-empty-icon-wrap">
-            <span className="doc-empty-emoji">📄</span>
+            <span className="doc-empty-emoji"><FileText size={36} /></span>
           </div>
           <h3 className="doc-empty-title">
             {busca || filtroCategoria !== 'todos'
@@ -277,7 +276,7 @@ export default function DocumentosTab() {
                         borderColor: cat.corBadge + '33',
                       }}
                     >
-                      {cat.emoji} {cat.label}
+                      {cat.label}
                     </span>
 
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>

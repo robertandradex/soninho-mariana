@@ -27,11 +27,11 @@ interface LembreteModalProps {
 }
 
 const SUGESTOES = [
-  { emoji: '💊', titulo: 'Vitamina D', hora: '10:00' },
-  { emoji: '🌞', titulo: 'Banho de Sol', hora: '08:30' },
-  { emoji: '🧴', titulo: 'Hora do Banho', hora: '18:30' },
-  { emoji: '🩺', titulo: 'Remédio', hora: '14:00' },
-  { emoji: '🥛', titulo: 'Ordenha', hora: '15:00' },
+  { titulo: 'Vitamina D', hora: '10:00' },
+  { titulo: 'Banho de Sol', hora: '08:30' },
+  { titulo: 'Hora do Banho', hora: '18:30' },
+  { titulo: 'Remédio', hora: '14:00' },
+  { titulo: 'Ordenha', hora: '15:00' },
 ]
 
 export default function LembreteModal({ onFechar, onSalvo, lembreteEdicao }: LembreteModalProps) {
@@ -155,7 +155,6 @@ export default function LembreteModal({ onFechar, onSalvo, lembreteEdicao }: Lem
                   className={`ob-chip ${titulo === sug.titulo ? 'ob-chip-ativo' : ''}`}
                   onClick={() => aplicarSugestao(sug)}
                 >
-                  <span>{sug.emoji}</span>
                   <span>{sug.titulo}</span>
                   <span style={{ opacity: 0.6, fontSize: '0.75rem' }}>{sug.hora}</span>
                 </button>
@@ -201,7 +200,7 @@ export default function LembreteModal({ onFechar, onSalvo, lembreteEdicao }: Lem
                 onClick={() => setRecorrencia('diaria')}
                 style={{ justifyContent: 'center', padding: '0.7rem' }}
               >
-                🔄 Todo dia (10h)
+                 Todo dia (10h)
               </button>
               <button
                 type="button"
@@ -209,7 +208,7 @@ export default function LembreteModal({ onFechar, onSalvo, lembreteEdicao }: Lem
                 onClick={() => setRecorrencia('nenhuma')}
                 style={{ justifyContent: 'center', padding: '0.7rem' }}
               >
-                ⏰ Apenas uma vez
+                 Apenas uma vez
               </button>
             </div>
           </div>

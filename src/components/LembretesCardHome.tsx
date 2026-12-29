@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Clock, Plus, CheckCircle2, Circle, ChevronDown, Sparkles, Check } from 'lucide-react'
+import { Clock, Plus, CheckCircle2, Circle, ChevronDown, Sparkles, Check, Pill, Sun, Droplets, Milk, Bell } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
@@ -21,14 +21,14 @@ function getHojeLocalKey(): string {
   return toLocalDateKey(new Date())
 }
 
-function getEmojiTitulo(titulo: string): string {
+function IconeTitulo({ titulo }: { titulo: string }) {
   const t = titulo.toLowerCase()
-  if (t.includes('vitamina') || t.includes('d')) return '💊'
-  if (t.includes('sol') || t.includes('banho de sol')) return '🌞'
-  if (t.includes('banho') || t.includes('higiene')) return '🧴'
-  if (t.includes('remedio') || t.includes('remédio') || t.includes('paracetamol') || t.includes('dipirona')) return '💊'
-  if (t.includes('ordenha') || t.includes('leite')) return '🥛'
-  return '⏰'
+  if (t.includes('vitamina') || t.includes('remedio') || t.includes('remédio') || t.includes('paracetamol') || t.includes('dipirona'))
+    return <Pill size={18} />
+  if (t.includes('sol')) return <Sun size={18} />
+  if (t.includes('banho') || t.includes('higiene')) return <Droplets size={18} />
+  if (t.includes('ordenha') || t.includes('leite')) return <Milk size={18} />
+  return <Bell size={18} />
 }
 
 function formatarHora(dataHoraIso: string): string {
@@ -162,7 +162,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
     <div className="napper-lembretes-card">
       <div className="lembretes-head">
         <div className="lembretes-head-left">
-          <span className="lembretes-head-icon">⏰</span>
+          <span className="lembretes-head-icon"><Clock size={20} /></span>
           <div>
             <h4 className="lembretes-head-title">Lembretes Diários</h4>
             <p className="lembretes-head-sub">Rotina e cuidados com {bebeAtivo?.nome || 'o bebê'}</p>
@@ -194,7 +194,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
             setModalAberto(true)
           }}
         >
-          <span className="lembretes-vazio-icon">💊</span>
+          <span className="lembretes-vazio-icon"><Pill size={22} /></span>
           <div>
             <p className="lembretes-vazio-title">Nenhum lembrete cadastrado</p>
             <p className="lembretes-vazio-desc">Toque para agendar (ex: Vitamina D às 10h todo dia)</p>
@@ -212,7 +212,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
             >
               <Sparkles size={20} className="text-emerald-400" />
               <div>
-                <p className="lembretes-concluidos-title">Tudo pronto por hoje! ✨</p>
+                <p className="lembretes-concluidos-title">Tudo pronto por hoje!</p>
                 <p className="lembretes-concluidos-sub">
                   Todos os cuidados do dia foram realizados. Amanhã os lembretes reaparecem aqui.
                 </p>
@@ -224,7 +224,6 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
           <AnimatePresence>
             {pendentes.map((l) => {
               const horaFormatada = formatarHora(l.data_hora)
-              const emoji = getEmojiTitulo(l.titulo)
               const descLimpa = limparDescricaoLembrete(l.descricao)
 
               return (
@@ -254,7 +253,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
 
                   <div className="lembrete-info">
                     <div className="lembrete-linha-superior">
-                      <span className="lembrete-emoji">{emoji}</span>
+                      <span className="lembrete-emoji"><IconeTitulo titulo={l.titulo} /></span>
                       <span className="lembrete-titulo">{l.titulo}</span>
                     </div>
 
@@ -311,8 +310,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
                   >
                     {concluidos.map((l) => {
                       const horaFormatada = formatarHora(l.data_hora)
-                      const emoji = getEmojiTitulo(l.titulo)
-                      const info = extrairInfoConclusao(l, hojeKey)
+                              const info = extrairInfoConclusao(l, hojeKey)
                       const descLimpa = limparDescricaoLembrete(l.descricao)
 
                       return (
@@ -335,7 +333,7 @@ export default function LembretesCardHome({ onAgendarNotificacoes }: LembretesCa
 
                           <div className="lembrete-info">
                             <div className="lembrete-linha-superior">
-                              <span className="lembrete-emoji">{emoji}</span>
+                              <span className="lembrete-emoji"><IconeTitulo titulo={l.titulo} /></span>
                               <span className="lembrete-titulo lembrete-titulo-feito">
                                 {l.titulo}
                               </span>

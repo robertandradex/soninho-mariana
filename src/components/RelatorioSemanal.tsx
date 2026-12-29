@@ -343,7 +343,7 @@ export default function RelatorioSemanal() {
                 <p className="relatorio-secao-titulo"><TrendingUp size={13}/> Detalhe por dia</p>
                 <div className="relatorio-tabela">
                   <div className="rel-tab-header">
-                    <span>Dia</span><span>🌙 Sono</span><span>🍼 Mam.</span><span>💧 Fralda</span>
+                    <span>Dia</span><span> Sono</span><span> Mam.</span><span> Fralda</span>
                   </div>
                   {dados.map((d, i) => {
                     const ehHoje = d.data.toDateString() === new Date().toDateString()
@@ -362,7 +362,7 @@ export default function RelatorioSemanal() {
               {/* Comparação semana anterior */}
               {mediaSonoAnt > 0 && (
                 <div className="relatorio-comparacao">
-                  <p className="relatorio-secao-titulo">↔️ vs. semana anterior</p>
+                  <p className="relatorio-secao-titulo">↔ vs. semana anterior</p>
                   <div className="relatorio-comp-itens">
                     <div className="comp-item">
                       <span className="comp-label">Sono médio</span>

@@ -82,7 +82,7 @@ export default function AuthPage() {
         <h1 className="auth-title">Soninho da Mariana</h1>
         <p className="auth-subtitle">
           {modo === 'login'
-            ? 'Bem-vinda de volta 🌙'
+            ? 'Bem-vinda de volta '
             : 'Vamos começar sua jornada de sono'}
         </p>
 

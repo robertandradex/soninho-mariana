@@ -64,8 +64,14 @@ function mediaRecente(valores: number[]): number {
 
 function desvio(valores: number[]): number {
   if (valores.length < 2) return 40
-  const m = valores.reduce((a, b) => a + b, 0) / valores.length
-  return Math.sqrt(valores.reduce((a, v) => a + (v - m) ** 2, 0) / valores.length)
+  // Mesmo filtro de outliers da média: um intervalo fora da curva (ex.: noite
+  // longa sem registro) não pode inflar a margem de todas as previsões.
+  const ord = [...valores].sort((a, b) => a - b)
+  const med = ord[Math.floor(ord.length / 2)]
+  const ok = valores.filter((v) => v >= med * 0.5 && v <= med * 1.6)
+  const base = ok.length >= 2 ? ok : valores
+  const m = base.reduce((a, b) => a + b, 0) / base.length
+  return Math.sqrt(base.reduce((a, v) => a + (v - m) ** 2, 0) / base.length)
 }
 
 /**

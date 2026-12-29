@@ -226,7 +226,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
         {/* Cabeçalho */}
         <div className="doc-modal-header">
           <div className="doc-modal-title-wrap">
-            <span className="doc-modal-icon-badge">📁</span>
+            <span className="doc-modal-icon-badge"><FileText size={22} /></span>
             <div>
               <h3 className="doc-modal-title">Novo Documento ou Exame</h3>
               <p className="doc-modal-subtitle">Adicione exames, receitas ou laudos</p>
@@ -363,7 +363,6 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                         : undefined
                     }
                   >
-                    <span>{info.emoji}</span>
                     <span>{info.label}</span>
                   </button>
                 )

@@ -366,14 +366,14 @@ export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimento
         {medidaSelecionada && (
           <div className="curva-ponto-detalhe">
             <div className="ponto-info">
-              <span className="ponto-data">📅 {medidaSelecionada.data} ({formatarIdadeExtenso(calcularIdadeMeses(medidaSelecionada.data, bebeAtivo?.data_nascimento || ''))})</span>
+              <span className="ponto-data"> {medidaSelecionada.data} ({formatarIdadeExtenso(calcularIdadeMeses(medidaSelecionada.data, bebeAtivo?.data_nascimento || ''))})</span>
               <span className="ponto-val">
                 {medidaSelecionada.peso_kg ? `Peso: ${medidaSelecionada.peso_kg} kg` : ''}
                 {medidaSelecionada.peso_kg && medidaSelecionada.altura_cm ? ' • ' : ''}
                 {medidaSelecionada.altura_cm ? `Alt: ${medidaSelecionada.altura_cm} cm` : ''}
               </span>
               {medidaSelecionada.observacao && (
-                <span className="ponto-obs">💬 {medidaSelecionada.observacao}</span>
+                <span className="ponto-obs"> {medidaSelecionada.observacao}</span>
               )}
             </div>
             <button
@@ -424,13 +424,13 @@ export default function CurvaCrescimento({ onAdicionarMedida }: CurvaCrescimento
                         <span className="medida-item-idade">{formatarIdadeExtenso(idade)}</span>
                         <div className="medida-item-valores">
                           {m.peso_kg && (
-                            <span className="chip-medida">⚖️ {m.peso_kg} kg</span>
+                            <span className="chip-medida"> {m.peso_kg} kg</span>
                           )}
                           {m.altura_cm && (
-                            <span className="chip-medida">📏 {m.altura_cm} cm</span>
+                            <span className="chip-medida"> {m.altura_cm} cm</span>
                           )}
                           {m.perimetro_cefalico_cm && (
-                            <span className="chip-medida">🧠 {m.perimetro_cefalico_cm} cm</span>
+                            <span className="chip-medida"> {m.perimetro_cefalico_cm} cm</span>
                           )}
                         </div>
                         {m.observacao && (
