@@ -13,6 +13,22 @@
 
 ---
 
+---
+
+## Versão 2.0.0 — remodelagem visual (29/12/2026)
+
+Remodelagem visual aprovada em protótipo: paleta quente de madrugada, estado
+primeiro na Home, botões grandes de uma mão, ícones Phosphor Bold no lugar de
+emoji nas telas principais e sincronização com estado honesto (falha
+persistente com "Tentar de novo"). Fluxos, Supabase, push e regras de acesso
+não mudaram.
+
+- **Backup pré-remodelagem:** branch `backup-antes-remodelagem-2026-12-29`
+  (estado do commit `10a855a`).
+- **Rollback:** restaurar a `main` a partir dessa branch
+  (`git checkout main && git reset --hard backup-antes-remodelagem-2026-12-29`,
+  depois publicar normalmente) volta o app exatamente ao visual anterior.
+
 ## 💡 Sobre o Projeto
 
 O **Soninho** nasceu de uma necessidade real: transformar registros rotineiros de um recém-nascido (sono, mamadas, fraldas, medicações, consultas e exames) em **previsões práticas para o dia a dia** e **histórico clínico pronto para o pediatra**, com sincronização instantânea entre mãe, pai e demais cuidadores.

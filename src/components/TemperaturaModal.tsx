@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { motion } from 'framer-motion'
-import { X, Thermometer, Check, Save, Minus, Plus, Pill } from 'lucide-react'
+import { Save } from 'lucide-react'
+import Icone from './Icone'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 import {
@@ -20,11 +21,11 @@ interface TemperaturaModalProps {
 
 const PRESETS_TEMP = [36.5, 37.2, 37.8, 38.5, 39.0]
 
-const METODOS: { id: MetodoTemperatura; label: string; icone: string }[] = [
-  { id: 'axilar', label: 'Axilar', icone: '🩺' },
-  { id: 'frontal', label: 'Testa / Laser', icone: '🎯' },
-  { id: 'auricular', label: 'Ouvido', icone: '👂' },
-  { id: 'retal', label: 'Retal', icone: '🌡️' },
+const METODOS: { id: MetodoTemperatura; label: string }[] = [
+  { id: 'axilar', label: 'Axilar' },
+  { id: 'frontal', label: 'Testa / Laser' },
+  { id: 'auricular', label: 'Ouvido' },
+  { id: 'retal', label: 'Retal' },
 ]
 
 const SINTOMAS_RAPIDOS = [
@@ -77,6 +78,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
 
   const [salvando, setSalvando] = useState(false)
   const [sucesso, setSucesso] = useState(false)
+  const [erroSalvar, setErroSalvar] = useState('')
 
   const statusClini = classificarTemperatura(temperatura)
 
@@ -109,6 +111,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
 
   const handleSalvar = async () => {
     if (!bebeAtivo) return
+    setErroSalvar('')
     setSalvando(true)
 
     try {
@@ -148,7 +151,9 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
       }, 600)
     } catch (err) {
       console.error('Erro ao salvar temperatura:', err)
-      alert('Não foi possível salvar o registro de temperatura.')
+      setErroSalvar(
+        'Não foi possível sincronizar a temperatura. Ela pode ter ficado salva só neste aparelho — confira o histórico antes de tentar de novo, para não registrar duas vezes.'
+      )
     } finally {
       setSalvando(false)
     }
@@ -187,7 +192,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
                 border: `1px solid ${statusClini.borda}`,
               }}
             >
-              <Thermometer size={20} style={{ color: statusClini.cor }} />
+              <span style={{ color: statusClini.cor, display: 'flex' }}><Icone nome="thermometer" tamanho={22} /></span>
             </div>
             <div>
               <h3 className="napper-drawer-title">Registrar Temperatura</h3>
@@ -197,7 +202,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
             </div>
           </div>
           <button className="napper-drawer-close" onClick={onFechar} aria-label="Fechar">
-            <X size={20} />
+            <Icone nome="x" tamanho={22} />
           </button>
         </div>
 
@@ -205,7 +210,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
           <div className="napper-drawer-body">
             <div className="modal-sucesso">
               <div className="modal-sucesso-icone">
-                <Check size={32} />
+                <Icone nome="check" tamanho={36} />
               </div>
               <p>Temperatura registrada com sucesso!</p>
             </div>
@@ -244,69 +249,26 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
               </span>
 
               {/* Display Grande da Temperatura com controles de ajuste */}
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: '1rem',
-                }}
-              >
+              <div className="rm-stepper">
                 <button
                   type="button"
+                  className="rm-stepper-btn"
                   onClick={() => ajustarTemperatura(-0.1)}
-                  style={{
-                    width: '44px',
-                    height: '44px',
-                    borderRadius: '50%',
-                    backgroundColor: 'rgba(255,255,255,0.08)',
-                    border: '1px solid rgba(255,255,255,0.15)',
-                    color: '#fff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                  }}
-                  title="Diminuir 0.1°C"
+                  aria-label="Diminuir 0,1 grau"
                 >
-                  <Minus size={20} />
+                  −
                 </button>
-
-                <div style={{ minWidth: '150px' }}>
-                  <span
-                    style={{
-                      fontSize: '2.8rem',
-                      fontWeight: 800,
-                      fontFamily: 'monospace',
-                      color: statusClini.cor,
-                      letterSpacing: '-0.02em',
-                    }}
-                  >
-                    {temperatura.toFixed(1)}
-                  </span>
-                  <span style={{ fontSize: '1.4rem', fontWeight: 600, color: statusClini.cor, marginLeft: '4px' }}>
-                    °C
-                  </span>
+                <div className="rm-stepper-valor" style={{ color: statusClini.cor }}>
+                  {temperatura.toFixed(1)}
+                  <span style={{ fontSize: '1.5rem', fontWeight: 600 }}> °C</span>
                 </div>
-
                 <button
                   type="button"
+                  className="rm-stepper-btn"
                   onClick={() => ajustarTemperatura(+0.1)}
-                  style={{
-                    width: '44px',
-                    height: '44px',
-                    borderRadius: '50%',
-                    backgroundColor: 'rgba(255,255,255,0.08)',
-                    border: '1px solid rgba(255,255,255,0.15)',
-                    color: '#fff',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    cursor: 'pointer',
-                  }}
-                  title="Aumentar 0.1°C"
+                  aria-label="Aumentar 0,1 grau"
                 >
-                  <Plus size={20} />
+                  +
                 </button>
               </div>
 
@@ -326,8 +288,9 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
                     type="button"
                     onClick={() => setTemperatura(val)}
                     style={{
-                      fontSize: '0.8rem',
-                      padding: '0.3rem 0.6rem',
+                      fontSize: '0.95rem',
+                      minHeight: '56px',
+                      padding: '0.5rem 0.85rem',
                       borderRadius: '8px',
                       backgroundColor: Math.abs(temperatura - val) < 0.05 ? statusClini.cor : 'rgba(255,255,255,0.08)',
                       color: Math.abs(temperatura - val) < 0.05 ? '#000' : 'rgba(255,255,255,0.8)',
@@ -360,11 +323,10 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
                       display: 'flex',
                       flexDirection: 'column',
                       alignItems: 'center',
-                      padding: '0.5rem 0.2rem',
+                      padding: '0.5rem 0.2rem', minHeight: '64px', justifyContent: 'center',
                       gap: '0.2rem',
                     }}
                   >
-                    <span style={{ fontSize: '1.2rem' }}>{m.icone}</span>
                     <span style={{ fontSize: '0.7rem' }}>{m.label}</span>
                   </button>
                 ))}
@@ -406,7 +368,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
                 }}
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                  <Pill size={16} className="text-emerald-400" />
+                  <span style={{ color: 'var(--rm-ambar)', display: 'flex' }}><Icone nome="pill" tamanho={20} /></span>
                   <span style={{ fontSize: '0.88rem', fontWeight: 600, color: '#fff' }}>
                     Administrou remédio para febre?
                   </span>
@@ -460,7 +422,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
                   </div>
 
                   <span style={{ fontSize: '0.72rem', color: 'rgba(52, 211, 153, 0.9)' }}>
-                    ✓ Sincronizará com os lembretes compartilhados para evitar que outro responsável repita a dose!
+                    Também entra nos lembretes compartilhados, para o outro responsável não repetir a dose.
                   </span>
                 </div>
               )}
@@ -492,6 +454,16 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
             </div>
 
             </div>
+
+            {erroSalvar && (
+              <div className="rm-erro-inline" role="alert" style={{ margin: '0 1.25rem 0.75rem' }}>
+                <p>{erroSalvar}</p>
+                <button type="button" className="rm-btn-tentar" onClick={handleSalvar} disabled={salvando}>
+                  <Icone nome="arrow-counter-clockwise" tamanho={20} />
+                  Tentar de novo
+                </button>
+              </div>
+            )}
 
             {/* Rodapé fixo: Botão Salvar com Altíssimo Destaque e SEMPRE Visível */}
             <div className="napper-drawer-footer">

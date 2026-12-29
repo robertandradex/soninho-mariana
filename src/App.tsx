@@ -5,6 +5,7 @@ import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { BebeProvider, useBebe } from './contexts/BebeContext'
 import AuthPage from './pages/AuthPage'
 import HomePage from './pages/HomePage'
+import Icone from './components/Icone'
 
 // Páginas secundárias carregam sob demanda (menos JS na abertura, ajuda muito no iOS)
 const OnboardingPage = lazy(() => import('./pages/OnboardingPage'))
@@ -63,7 +64,10 @@ function AppRouter() {
 function SplashScreen() {
   return (
     <div className="splash-screen">
-      <div className="splash-logo">🌙</div>
+      <div className="splash-logo">
+        <Icone nome="moon" tamanho={56} />
+      </div>
+      <p className="splash-texto">Soninho Mariana</p>
       <div className="auth-spinner splash-spinner" />
     </div>
   )
@@ -107,37 +111,15 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
   render() {
     if (this.state.hasError) {
       return (
-        <div
-          className="splash-screen"
-          style={{ padding: '2rem', textAlign: 'center', color: '#f0f0ff' }}
-        >
-          <div className="splash-logo">🌙</div>
-          <h2 style={{ fontSize: '1.15rem', fontWeight: 700 }}>
-            Ops! Algo travou ao abrir o app
-          </h2>
-          <p
-            style={{
-              fontSize: '0.85rem',
-              color: 'rgba(240, 240, 255, 0.65)',
-              maxWidth: '320px',
-              lineHeight: 1.5,
-            }}
-          >
+        <div className="splash-screen" style={{ padding: '2rem', textAlign: 'center' }}>
+          <div className="splash-logo">
+            <Icone nome="warning" tamanho={52} />
+          </div>
+          <h2 className="splash-titulo">Ops! Algo travou ao abrir o app</h2>
+          <p className="splash-texto">
             Toque abaixo para limpar o cache local e recarregar a versão mais recente.
           </p>
-          <button
-            type="button"
-            onClick={this.handleRecarregar}
-            style={{
-              marginTop: '0.5rem',
-              padding: '0.75rem 1.4rem',
-              borderRadius: '9999px',
-              background: '#8b5cf6',
-              color: '#fff',
-              fontWeight: 600,
-              fontSize: '0.95rem',
-            }}
-          >
+          <button type="button" className="splash-btn-recarregar" onClick={this.handleRecarregar}>
             Recarregar aplicativo
           </button>
         </div>

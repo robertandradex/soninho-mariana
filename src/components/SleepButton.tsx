@@ -1,80 +1,72 @@
 import { useState, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useBebe } from '../contexts/BebeContext'
-import { Moon, Sun, Clock } from 'lucide-react'
+import Icone from './Icone'
 
 export default function SleepButton() {
   const { sonoAtual, registrarDormiu, registrarAcordou, bebeAtivo } = useBebe()
   const [loading, setLoading] = useState(false)
   const [feedback, setFeedback] = useState('')
+  // Erro persistente: não some sozinho e o "Tentar de novo" repete a MESMA
+  // ação que falhou (dormiu ou acordou), mesmo se o estado já tiver mudado.
+  const [erro, setErro] = useState<{ acao: 'dormiu' | 'acordou' } | null>(null)
   const executandoRef = useRef(false) // guard síncrono anti-duplo-clique
 
   const dormindo = sonoAtual !== null
 
-  const handlePress = async () => {
+  const executar = async (acao: 'dormiu' | 'acordou') => {
     // Guard síncrono: bloqueia antes mesmo do re-render
     if (executandoRef.current || loading) return
     executandoRef.current = true
     setLoading(true)
     setFeedback('')
+    setErro(null)
 
     try {
-      if (dormindo) {
+      if (acao === 'acordou') {
         await registrarAcordou()
-        setFeedback('Acordou! ☀️')
+        setFeedback('Acordou agora — salvo')
       } else {
         await registrarDormiu()
-        setFeedback('Dormindo... 🌙')
+        setFeedback('Dormiu agora — salvo')
       }
+      setTimeout(() => setFeedback(''), 3500)
     } catch (err) {
-      setFeedback('Erro ao registrar. Tente novamente.')
       console.error(err)
+      setErro({ acao })
     } finally {
       executandoRef.current = false
       setLoading(false)
-      setTimeout(() => setFeedback(''), 2500)
     }
   }
 
+  const handlePress = () => executar(dormindo ? 'acordou' : 'dormiu')
+
   return (
     <div className="sleep-button-wrapper">
-      {/* Botão principal */}
+      {/* Botão principal: faixa larga tocável com uma mão */}
       <motion.button
         id="btn-dormiu-acordou"
         className={`sleep-button ${dormindo ? 'sleep-button-acordar' : 'sleep-button-dormir'}`}
         onClick={handlePress}
         disabled={loading || !bebeAtivo}
-        whileTap={{ scale: 0.93 }}
-        whileHover={{ scale: 1.04 }}
-        aria-label={dormindo ? 'Registrar que o bebê acordou' : 'Registrar que o bebê dormiu'}
+        whileTap={{ scale: 0.98 }}
+        aria-label={dormindo ? 'Registrar que o bebê acordou agora' : 'Registrar que o bebê dormiu agora'}
       >
-        {/* Pulso de fundo quando dormindo */}
-        {dormindo && (
-          <>
-            <motion.span
-              className="sleep-button-pulse"
-              animate={{ scale: [1, 1.4, 1], opacity: [0.4, 0, 0.4] }}
-              transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
-            />
-            <motion.span
-              className="sleep-button-pulse sleep-button-pulse-2"
-              animate={{ scale: [1, 1.6, 1], opacity: [0.2, 0, 0.2] }}
-              transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut', delay: 0.8 }}
-            />
-          </>
-        )}
-
         {loading ? (
-          <span className="auth-spinner sleep-button-spinner" />
+          <>
+            <span className="auth-spinner sleep-button-spinner" />
+            <span>Salvando…</span>
+          </>
         ) : dormindo ? (
           <>
-            <Sun size={32} />
-            <span>Bebê acordou</span>
+            <Icone nome="sun" tamanho={30} />
+            <span>Acordou agora</span>
           </>
         ) : (
           <>
-            <Moon size={32} />
-            <span>Bebê dormiu</span>
+            <Icone nome="moon" tamanho={30} />
+            <span>Dormiu agora</span>
           </>
         )}
       </motion.button>
@@ -107,13 +99,13 @@ export default function SleepButton() {
         }}
         title="Definir horário de início ou término manualmente"
       >
-        <Clock size={13} style={{ marginRight: '5px', verticalAlign: '-1px' }} />
+        <Icone nome="clock" tamanho={18} />
         {dormindo
           ? 'Ajustar horário deste sono'
           : 'Esqueceu de marcar? Registrar horário passado'}
       </button>
 
-      {/* Toast de feedback */}
+      {/* Toast de sucesso (sem emoji) */}
       <AnimatePresence>
         {feedback && (
           <motion.div
@@ -123,10 +115,31 @@ export default function SleepButton() {
             exit={{ opacity: 0, y: -10 }}
             role="status"
           >
+            <Icone nome="check" tamanho={20} />
             {feedback}
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Falha persistente: fica na tela até tentar de novo dar certo.
+          Pendente nunca finge sincronizado. */}
+      {erro && (
+        <div className="rm-toast-erro" role="alert">
+          <p>
+            Não foi possível salvar que ela {erro.acao === 'dormiu' ? 'dormiu' : 'acordou'}.
+            O registro ainda não foi sincronizado.
+          </p>
+          <button
+            type="button"
+            className="rm-btn-tentar"
+            onClick={() => executar(erro.acao)}
+            disabled={loading}
+          >
+            <Icone nome="arrow-counter-clockwise" tamanho={20} />
+            Tentar de novo
+          </button>
+        </div>
+      )}
     </div>
   )
 }

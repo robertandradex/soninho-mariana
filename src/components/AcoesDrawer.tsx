@@ -1,5 +1,5 @@
 import { motion, AnimatePresence } from 'framer-motion'
-import { X } from 'lucide-react'
+import Icone, { type NomeIcone } from './Icone'
 import { registrarUsoAcao } from '../utils/frequenciaAcoes'
 
 export type AcaoNapper =
@@ -31,7 +31,7 @@ interface ItemGrid {
   id: AcaoNapper
   titulo: string
   subtitulo?: string
-  icone: string
+  icone: NomeIcone
   bg: string
   corBorda: string
   corTexto: string
@@ -49,136 +49,136 @@ export default function AcoesDrawer({
       id: 'acordou',
       titulo: 'Acordou',
       subtitulo: dormindo ? 'Finalizar sono' : tempoEstadoStr,
-      icone: '☀️',
-      bg: 'rgba(251, 191, 36, 0.12)',
-      corBorda: 'rgba(251, 191, 36, 0.35)',
-      corTexto: '#fbbf24',
+      icone: 'sun',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'soneca',
       titulo: 'Soneca',
       subtitulo: 'Horário, duração ou agora',
-      icone: '⛅',
-      bg: 'rgba(167, 139, 250, 0.14)',
-      corBorda: 'rgba(167, 139, 250, 0.4)',
-      corTexto: '#c4b5fd',
+      icone: 'moon',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'noite',
       titulo: 'Hora de dormir',
       subtitulo: 'Sono noturno completo',
-      icone: '🌅',
-      bg: 'rgba(249, 115, 22, 0.12)',
-      corBorda: 'rgba(249, 115, 22, 0.35)',
-      corTexto: '#fdba74',
+      icone: 'moon',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'despertar_noturno',
       titulo: 'Despertar noturno',
       subtitulo: 'Acordada de madrugada',
-      icone: '⛈️',
-      bg: 'rgba(99, 102, 241, 0.14)',
-      corBorda: 'rgba(99, 102, 241, 0.35)',
-      corTexto: '#a5b4fc',
+      icone: 'clock',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'mamadeira',
       titulo: 'Mamadeira',
       subtitulo: 'Fórmula ou materno',
-      icone: '🍼',
-      bg: 'rgba(56, 189, 248, 0.12)',
-      corBorda: 'rgba(56, 189, 248, 0.35)',
-      corTexto: '#7dd3fc',
+      icone: 'drop',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'amamentacao',
       titulo: 'Amamentação',
       subtitulo: 'Peito esq. ou dir.',
-      icone: '🤱',
-      bg: 'rgba(52, 211, 153, 0.12)',
-      corBorda: 'rgba(52, 211, 153, 0.35)',
-      corTexto: '#6ee7b7',
+      icone: 'baby',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'ordenha',
       titulo: 'Ordenha',
       subtitulo: 'Extração de leite',
-      icone: '🥛',
-      bg: 'rgba(129, 140, 248, 0.12)',
-      corBorda: 'rgba(129, 140, 248, 0.35)',
-      corTexto: '#a5b4fc',
+      icone: 'drop',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'solidos',
       titulo: 'Sólidos',
       subtitulo: 'Papinha / comidinha',
-      icone: '🥣',
-      bg: 'rgba(251, 146, 60, 0.12)',
-      corBorda: 'rgba(251, 146, 60, 0.35)',
-      corTexto: '#fed7aa',
+      icone: 'baby',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'fralda',
       titulo: 'Troca de fralda',
       subtitulo: 'Xixi, cocô ou mista',
-      icone: '🩲',
-      bg: 'rgba(244, 114, 182, 0.12)',
-      corBorda: 'rgba(244, 114, 182, 0.35)',
-      corTexto: '#fbcfe8',
+      icone: 'baby',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'temperatura',
       titulo: 'Temperatura',
       subtitulo: 'Febre e medição',
-      icone: '🌡️',
-      bg: 'rgba(248, 113, 113, 0.12)',
-      corBorda: 'rgba(248, 113, 113, 0.35)',
-      corTexto: '#fca5a5',
+      icone: 'thermometer',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'medicamento',
       titulo: 'Medicamento',
       subtitulo: 'Remédios e vitaminas',
-      icone: '💊',
-      bg: 'rgba(74, 222, 128, 0.12)',
-      corBorda: 'rgba(74, 222, 128, 0.35)',
-      corTexto: '#86efac',
+      icone: 'pill',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'crescimento',
       titulo: 'Peso & Altura',
       subtitulo: 'Curva SBP/OMS',
-      icone: '📏',
-      bg: 'rgba(236, 72, 153, 0.12)',
-      corBorda: 'rgba(236, 72, 153, 0.35)',
-      corTexto: '#f472b6',
+      icone: 'chart-bar',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'consulta',
       titulo: 'Consulta Médica',
       subtitulo: 'Rotina ou emergência',
-      icone: '🩺',
-      bg: 'rgba(56, 189, 248, 0.12)',
-      corBorda: 'rgba(56, 189, 248, 0.35)',
-      corTexto: '#38bdf8',
+      icone: 'calendar-dots',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'lembrete',
       titulo: 'Lembretes',
       subtitulo: 'Agendar rotina',
-      icone: '⏰',
-      bg: 'rgba(168, 85, 247, 0.12)',
-      corBorda: 'rgba(168, 85, 247, 0.35)',
-      corTexto: '#c084fc',
+      icone: 'clock',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
     {
       id: 'documento',
       titulo: 'Exame / Doc',
       subtitulo: 'Upload de arquivo',
-      icone: '📑',
-      bg: 'rgba(59, 130, 246, 0.12)',
-      corBorda: 'rgba(59, 130, 246, 0.35)',
-      corTexto: '#60a5fa',
+      icone: 'calendar-dots',
+      bg: '#211d18',
+      corBorda: '#40382c',
+      corTexto: '#f3ede4',
     },
   ]
 
@@ -219,7 +219,7 @@ export default function AcoesDrawer({
                 onClick={onFechar}
                 aria-label="Fechar menu"
               >
-                <X size={20} />
+                <Icone nome="x" tamanho={22} />
               </button>
             </div>
 
@@ -241,7 +241,7 @@ export default function AcoesDrawer({
                   }}
                 >
                   <div className="napper-acao-icon-box">
-                    <span className="napper-acao-emoji">{item.icone}</span>
+                    <Icone nome={item.icone} tamanho={26} />
                   </div>
                   <span
                     className="napper-acao-title"

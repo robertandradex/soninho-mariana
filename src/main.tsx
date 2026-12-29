@@ -1,6 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import './index.css'
+import './remodelagem.css'
 import App from './App.tsx'
 
 // Auto-atualização de PWA (sem reloads forçados que interrompem o usuário)

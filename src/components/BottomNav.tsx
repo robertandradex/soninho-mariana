@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
-import { Home, BarChart2, Lightbulb, CalendarDays, Plus } from 'lucide-react'
+import Icone from './Icone'
 import { motion } from 'framer-motion'
 import AcoesDrawer from './AcoesDrawer'
 import type { AcaoNapper } from './AcoesDrawer'
@@ -142,8 +142,10 @@ export default function BottomNav() {
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 />
               )}
-              <Home size={22} className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`} />
-              <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Home</span>
+              <span className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`}>
+                <Icone nome="house" tamanho={24} />
+              </span>
+              <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Hoje</span>
             </div>
           )}
         </NavLink>
@@ -159,8 +161,10 @@ export default function BottomNav() {
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 />
               )}
-              <BarChart2 size={22} className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`} />
-              <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Tendências</span>
+              <span className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`}>
+                <Icone nome="chart-bar" tamanho={24} />
+              </span>
+              <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Histórico</span>
             </div>
           )}
         </NavLink>
@@ -173,10 +177,11 @@ export default function BottomNav() {
             onClick={() => setDrawerAberto(true)}
             whileTap={{ scale: 0.9 }}
             whileHover={{ scale: 1.06 }}
-            aria-label="Registrar atividade rápida"
+            aria-label="Registrar"
           >
-            <Plus size={26} strokeWidth={2.8} />
+            <Icone nome="plus" tamanho={28} />
           </motion.button>
+          <span className="bottom-nav-label">Registrar</span>
         </div>
 
         {/* 4. Insights (Saltos de desenvolvimento) */}
@@ -190,7 +195,9 @@ export default function BottomNav() {
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 />
               )}
-              <Lightbulb size={22} className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`} />
+              <span className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`}>
+                <Icone nome="lightbulb" tamanho={24} />
+              </span>
               <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Insights</span>
             </div>
           )}
@@ -207,7 +214,9 @@ export default function BottomNav() {
                   transition={{ type: 'spring', stiffness: 380, damping: 30 }}
                 />
               )}
-              <CalendarDays size={22} className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`} />
+              <span className={`bottom-nav-icon ${isActive ? 'bottom-nav-icon-ativo' : ''}`}>
+                <Icone nome="calendar-dots" tamanho={24} />
+              </span>
               <span className={`bottom-nav-label ${isActive ? 'bottom-nav-label-ativo' : ''}`}>Família</span>
             </div>
           )}
