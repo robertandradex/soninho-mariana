@@ -219,7 +219,6 @@ export default function ConsultaModal({ onFechar, onSalvo, consultaEdicao }: Con
         <div className="napper-drawer-header">
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.2rem' }}>
-              <span style={{ fontSize: '1.2rem' }}>{TIPOS_CONSULTA_CONFIG[tipo].emoji}</span>
               <h3 className="napper-drawer-title">
                 {consultaEdicao ? 'Editar Consulta Médica' : 'Registrar Consulta Médica'}
               </h3>
@@ -278,7 +277,6 @@ export default function ConsultaModal({ onFechar, onSalvo, consultaEdicao }: Con
                       backgroundColor: ativo ? cfg.corBadge + '33' : 'rgba(255,255,255,0.04)',
                     }}
                   >
-                    <span>{cfg.emoji}</span>
                     <span>{cfg.label}</span>
                   </button>
                 )

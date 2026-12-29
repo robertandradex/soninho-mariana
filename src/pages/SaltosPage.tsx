@@ -211,7 +211,7 @@ export default function SaltosPage() {
       {/* 1. Badge de Idade da Mariana */}
       <div className="napper-age-card">
         <div className="napper-age-left">
-          <span className="napper-age-avatar">👶</span>
+          <span className="napper-age-avatar"><Sparkles size={26} /></span>
           <div>
             <h3 className="napper-age-title">Mariana na Semana {semanaAtual}</h3>
             <p className="napper-age-sub">{idadeStr} de vida • Idade corrigida</p>
@@ -241,9 +241,9 @@ export default function SaltosPage() {
                   O cérebro dela está aprendendo novos padrões, o que pode causar maior apego ao colo, mamadas mais frequentes e despertares no sono.
                 </p>
                 <div className="napper-phase-footer">
-                  <span>🌧️ Fase mais sensível do sono</span>
+                  <span> Fase mais sensível do sono</span>
                   <span className="napper-phase-dot">•</span>
-                  <span>Passa em breve ✨</span>
+                  <span>Passa em breve </span>
                 </div>
               </div>
             ) : saltoProximo ? (
@@ -260,7 +260,7 @@ export default function SaltosPage() {
                   {saltoProximo.semana_ini - semanaAtual} semanas).
                 </p>
                 <div className="napper-phase-footer">
-                  <span>☀️ Sono mais previsível</span>
+                  <span> Sono mais previsível</span>
                   <span className="napper-phase-dot">•</span>
                   <span>Aproveite para fixar a rotina</span>
                 </div>
@@ -289,7 +289,7 @@ export default function SaltosPage() {
                   >
                     <div className="napper-leap-pill-top">
                       <span className="napper-leap-pill-num">
-                        {st === 'passado' ? '✓' : st === 'atual' ? '⚡' : s.id}
+                        {st === 'passado' ? '✓' : st === 'atual' ? '' : s.id}
                       </span>
                       <span className="napper-leap-pill-sem">sem {s.semana_ini}</span>
                     </div>
@@ -328,10 +328,10 @@ export default function SaltosPage() {
               {/* Sub-abas do Salto */}
               <div className="napper-leap-subtabs">
                 {[
-                  { id: 'habilidades', label: `Habilidades (${habsConcluidas})`, ico: '⭐' },
-                  { id: 'sinais', label: 'Sono & Sinais', ico: '⛈️' },
-                  { id: 'brincadeiras', label: `Brincadeiras (${atividadesDoSalto.length})`, ico: '🧸' },
-                  { id: 'ajuda', label: 'Como Ajudar', ico: '💡' },
+                  { id: 'habilidades', label: `Habilidades (${habsConcluidas})`, ico: '' },
+                  { id: 'sinais', label: 'Sono & Sinais', ico: '' },
+                  { id: 'brincadeiras', label: `Brincadeiras (${atividadesDoSalto.length})`, ico: '' },
+                  { id: 'ajuda', label: 'Como Ajudar', ico: '' },
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -423,7 +423,7 @@ export default function SaltosPage() {
                           <p className="napper-atv-desc">{atv.descricao}</p>
                           {atv.materiais && (
                             <div className="napper-atv-materials">
-                              <span>🧸 Materiais:</span> {atv.materiais}
+                              <span> Materiais:</span> {atv.materiais}
                             </div>
                           )}
                         </div>

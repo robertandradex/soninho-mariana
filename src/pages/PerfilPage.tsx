@@ -200,7 +200,7 @@ export default function PerfilPage() {
           {/* ── Card do bebê ────────────────────────────────── */}
           <div className="perfil-secao-wrap">
             <div className="perfil-bebe-header">
-              <div className="perfil-bebe-avatar">👶</div>
+              <div className="perfil-bebe-avatar"><Heart size={28} /></div>
               <div className="perfil-bebe-info">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
                   <p className="perfil-bebe-nome">{bebeAtivo?.nome ?? '—'}</p>
@@ -210,7 +210,7 @@ export default function PerfilPage() {
                   <>
                     <p className="perfil-bebe-idade">
                       {idadeDetalhada?.textoCompleto ?? ''}
-                      {bebeAtivo.genero ? ` · ${bebeAtivo.genero === 'menina' ? '👧 Menina' : '👦 Menino'}` : ''}
+                      {bebeAtivo.genero ? ` · ${bebeAtivo.genero === 'menina' ? ' Menina' : ' Menino'}` : ''}
                     </p>
                     {dataNascTexto && (
                       <p className="perfil-bebe-nasc-sub">
@@ -250,7 +250,7 @@ export default function PerfilPage() {
                 )}
                 {ultimasMedidas.perimetro ? (
                   <div className="perfil-stat">
-                    <span style={{ fontSize: '0.82rem' }}>👶</span>
+                    <Ruler size={14} />
                     <p className="perfil-stat-val">{ultimasMedidas.perimetro} cm</p>
                     <p className="perfil-stat-label">P. Cefálico</p>
                   </div>
@@ -297,7 +297,7 @@ export default function PerfilPage() {
                     {(['menina', 'menino'] as const).map(g => (
                       <button key={g} className={`ob-chip ${bebeGenero===g?'ob-chip-ativo':''}`}
                         onClick={() => setBebeGenero(g)}>
-                        {g === 'menina' ? '👧 Menina' : '👦 Menino'}
+                        {g === 'menina' ? ' Menina' : ' Menino'}
                       </button>
                     ))}
                   </div>
@@ -305,10 +305,10 @@ export default function PerfilPage() {
                   <label className="modal-label">Alimentação</label>
                   <div className="modal-chips">
                     {([
-                      { v:'exclusivo',  l:'🤱 Amamentação' },
-                      { v:'formula',    l:'🍼 Fórmula'     },
-                      { v:'misto',      l:'🔄 Misto'       },
-                      { v:'nenhum',     l:'⬜ Sem dados'   },
+                      { v:'exclusivo',  l:' Amamentação' },
+                      { v:'formula',    l:' Fórmula'     },
+                      { v:'misto',      l:' Misto'       },
+                      { v:'nenhum',     l:' Sem dados'   },
                     ]).map(({ v, l }) => (
                       <button key={v} className={`ob-chip ${bebeAleitamento===v?'ob-chip-ativo':''}`}
                         onClick={() => setBebeAleitamento(v)}>
@@ -443,7 +443,7 @@ export default function PerfilPage() {
             {/* Soneca */}
             <div className="config-notif-grupo">
               <div className="config-notif-header">
-                <span className="config-notif-titulo">🌙 Soneca</span>
+                <span className="config-notif-titulo"> Soneca</span>
                 <button
                   id="btn-toggle-soneca"
                   className={`config-toggle ${config.notificacoes.sonecaAtivo ? 'config-toggle-on' : ''}`}
@@ -471,7 +471,7 @@ export default function PerfilPage() {
             {/* Compromissos */}
             <div className="config-notif-grupo">
               <div className="config-notif-header">
-                <span className="config-notif-titulo">📅 Compromissos</span>
+                <span className="config-notif-titulo"> Compromissos</span>
                 <button
                   id="btn-toggle-compromisso"
                   className={`config-toggle ${config.notificacoes.compromissoAtivo ? 'config-toggle-on' : ''}`}
@@ -499,7 +499,7 @@ export default function PerfilPage() {
             {/* Hora de dormir noturna */}
             <div className="config-notif-grupo" style={{ borderBottom: 'none', paddingBottom: 0 }}>
               <div className="config-notif-header">
-                <span className="config-notif-titulo">🌛 Hora de dormir</span>
+                <span className="config-notif-titulo"> Hora de dormir</span>
                 <button
                   id="btn-toggle-dormir"
                   className={`config-toggle ${config.notificacoes.dormirAtivo ? 'config-toggle-on' : ''}`}

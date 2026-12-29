@@ -87,7 +87,7 @@ export default function DocumentoViewerModal({
                   borderColor: cat.corBadge + '33',
                 }}
               >
-                {cat.emoji} {cat.label}
+                {cat.label}
               </span>
               <h2 className="doc-viewer-title">{documento.titulo}</h2>
               <div className="doc-viewer-subinfo">

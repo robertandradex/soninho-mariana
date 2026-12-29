@@ -15,6 +15,22 @@
 
 ---
 
+## Versão 2.1.0 — tesoura geral (29/12/2026)
+
+Segunda rodada: Home limpa (estado, Dormiu/Acordou agora, próxima mamada e
+próxima soneca em dois tiles, botões rápidos Mamada/Sono/Fralda e últimos
+botões utilizados). Histórico e resumo moram só no Histórico; detalhe das
+previsões (relógio do dia, janela de sono, plano do dia) em Insights >
+Previsões; lembretes do dia em Família > Lembretes. Mamadeira nova
+pré-preenche a última quantidade real, editável. App inteiro no mesmo
+estilo, cores atuais mantidas, ícone de biblioteca no lugar de emoji.
+Correções de previsão: próxima soneca enquanto dorme (acordar previsto +
+janela), hora de dormir do relógio (habitual/idade, não fixa), confiança
+por histórico real e teto no índice da janela do dia.
+
+- **Backup da 2.0.0:** branch `backup-2.0.0-antes-tesoura-2026-12-29`
+  (commit publicado `85a3b43`).
+
 ## Versão 2.0.0 — remodelagem visual (29/12/2026)
 
 Remodelagem visual aprovada em protótipo: paleta quente de madrugada, estado

@@ -13,7 +13,6 @@ export interface ItemPlanoDia {
   tipo: 'soneca' | 'noite' | 'mamada'
   inicio: Date
   fim?: Date
-  emoji: string
   titulo: string
   detalhe: string
   emAndamento?: boolean
@@ -98,7 +97,6 @@ export function planejarDia(params: {
       tipo: sonoAtualNoturno ? 'noite' : 'soneca',
       inicio: ini,
       fim: fimPrev,
-      emoji: sonoAtualNoturno ? '🌙' : '😴',
       titulo: sonoAtualNoturno ? 'Dormindo (noite)' : 'Dormindo agora',
       detalhe: `Deve acordar por volta das ${hhmm(fimPrev)}`,
       emAndamento: true,
@@ -118,7 +116,6 @@ export function planejarDia(params: {
       itens.push({
         tipo: 'noite',
         inicio: agora,
-        emoji: '🌙',
         titulo: 'Sono da noite',
         detalhe: 'Hora de começar a rotina de dormir',
       })
@@ -164,7 +161,6 @@ export function planejarDia(params: {
         tipo: 'soneca',
         inicio: proximoInicio,
         fim,
-        emoji: '⛅',
         titulo: nomeSoneca(proximoInicio, numSoneca),
         detalhe: `~${fmtDur(dur)} · acorda ~${hhmm(fim)}${obs}`,
       })
@@ -179,7 +175,6 @@ export function planejarDia(params: {
     itens.push({
       tipo: 'noite',
       inicio: horaDormir,
-      emoji: '🌙',
       titulo: 'Sono da noite',
       detalhe: padrao.horaDormirNoiteMin !== null ? 'Seu horário habitual de dormir' : 'Horário estimado para a idade',
     })
@@ -193,7 +188,6 @@ export function planejarDia(params: {
       itens.push({
         tipo: 'mamada',
         inicio: m,
-        emoji: '🍼',
         titulo: 'Mamada provável',
         detalhe: `Intervalo habitual ~${fmtDur(fome.intervaloMin)}`,
       })

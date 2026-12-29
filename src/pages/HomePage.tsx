@@ -4,18 +4,13 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
-import type { EventoTimeline, RespostaPrever, RegistroFralda, RegistroAmamentacao, RegistroSono } from '../types'
-import CircadianClock from '../components/CircadianClock'
+import type { RespostaPrever, RegistroFralda, RegistroAmamentacao, RegistroSono } from '../types'
 import SleepButton from '../components/SleepButton'
-import LembretesCardHome from '../components/LembretesCardHome'
-import AcoesMaisAcessadas from '../components/AcoesMaisAcessadas'
-import SweetSpotCard from '../components/SweetSpotCard'
+import UltimosUsados from '../components/UltimosUsados'
 import Icone, { type NomeIcone } from '../components/Icone'
 import { dispararAberturaAcao } from '../utils/frequenciaAcoes'
 import { calcularPrevisaoDinamica } from '../lib/motorSonoDinamico'
 import { preverProximaMamada } from '../lib/motorFome'
-import { planejarDia } from '../lib/motorPlanoDia'
-import PlanoDoDiaCard from '../components/PlanoDoDiaCard'
 import BottomNav from '../components/BottomNav'
 import { useNotificacoes } from '../hooks/useNotificacoes'
 import { usePushSubscription } from '../hooks/usePushSubscription'
@@ -24,10 +19,6 @@ import { Bell, Settings } from 'lucide-react'
 
 function tempoDecorrido(isoInicio: string): string {
   const diff = Math.floor((Date.now() - new Date(isoInicio).getTime()) / 60_000)
-  if (diff < 0) {
-    if (diff >= -2) return '< 1 min'
-    return 'recente'
-  }
   if (diff < 1) return '< 1 min'
   if (diff < 60) return `${diff} min`
   const h = Math.floor(diff / 60)
@@ -35,134 +26,62 @@ function tempoDecorrido(isoInicio: string): string {
   return m > 0 ? `${h}h ${m}m` : `${h}h`
 }
 
-function formatarDuracao(minutos: number): string {
-  const total = Math.max(0, Math.round(minutos))
-  if (total < 60) return `${total} min`
-  const h = Math.floor(total / 60)
-  const m = total % 60
-  return m > 0 ? `${h}h ${m}m` : `${h}h`
-}
-
 function horaCurta(iso: string): string {
   return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
-function inicioDoDia(deslocamentoDias = 0): Date {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  d.setDate(d.getDate() + deslocamentoDias)
-  return d
+function horaDe(d: Date): string {
+  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
-// Minutos de sono dentro da janela [janelaInicio, janelaFim], somando os
-// registros fechados e, se houver, o sono em andamento (recortados na janela,
-// para sono que atravessa a meia-noite contar só a parte do dia).
-function minutosSonoNaJanela(
-  sonos: RegistroSono[],
-  sonoAtual: RegistroSono | null,
-  janelaInicio: Date,
-  janelaFim: Date
-): number {
-  const ini = janelaInicio.getTime()
-  const fim = janelaFim.getTime()
-  let total = 0
-  const somar = (inicioIso: string, fimIso: string | null) => {
-    const a = Math.max(new Date(inicioIso).getTime(), ini)
-    const b = Math.min(fimIso ? new Date(fimIso).getTime() : Date.now(), fim)
-    if (b > a) total += (b - a) / 60_000
-  }
-  sonos.forEach((s) => somar(s.inicio, s.fim))
-  if (sonoAtual) somar(sonoAtual.inicio, null)
-  return total
+/** "em 40 min" / "em 1h20" / "agora" / "passou há 25 min" */
+function textoAte(minutos: number): string {
+  if (minutos <= -1) return `passou há ${tempoDecorrido(new Date(Date.now() + minutos * 60_000).toISOString())}`
+  if (minutos <= 1) return 'agora'
+  if (minutos < 60) return `em ${minutos} min`
+  const h = Math.floor(minutos / 60)
+  const m = minutos % 60
+  return m > 0 ? `em ${h}h${String(m).padStart(2, '0')}` : `em ${h}h`
 }
 
-function contarNaJanela(horariosIso: string[], janelaInicio: Date, janelaFim: Date): number {
-  const ini = janelaInicio.getTime()
-  const fim = janelaFim.getTime()
-  return horariosIso.filter((h) => {
-    const t = new Date(h).getTime()
-    return t >= ini && t < fim
-  }).length
+function fmtIntervalo(min: number): string {
+  const h = Math.floor(min / 60)
+  const m = min % 60
+  if (h === 0) return `${m} min`
+  return m > 0 ? `${h}h${String(m).padStart(2, '0')}` : `${h}h`
 }
-
-interface ItemLinhaTempo {
-  chave: string
-  icone: NomeIcone
-  titulo: string
-  sub?: string
-  horario: string
-}
-
-const ACOES_RAPIDAS: { id: string; rotulo: string; icone: NomeIcone }[] = [
-  { id: 'amamentacao', rotulo: 'Mamada', icone: 'baby' },
-  { id: 'fralda', rotulo: 'Fralda', icone: 'drop' },
-  { id: 'medicamento', rotulo: 'Remédio', icone: 'pill' },
-  { id: 'temperatura', rotulo: 'Temperatura', icone: 'thermometer' },
-]
 
 export default function HomePage() {
   const navigate = useNavigate()
   const { bebeAtivo, sonoAtual, ultimoSono, previsaoVersion, carregandoBebe, realtimeConectado, recarregarBebe } = useBebe()
   const { perfil, user } = useAuth()
-  const { permissao, pedirPermissao, agendarSoneca, agendarLembretes } = useNotificacoes()
+  const { permissao, pedirPermissao, agendarSoneca } = useNotificacoes()
 
   // Subscreve ao Web Push quando permissão for granted
   usePushSubscription({ bebeId: bebeAtivo?.id, userId: user?.id })
 
-  const [, setTimeline] = useState<EventoTimeline[]>([])
-  const [, setLoadingPrevisao] = useState(true)
   const [ultimaFralda, setUltimaFralda] = useState<RegistroFralda | null>(null)
   const [ultimaAlim, setUltimaAlim] = useState<RegistroAmamentacao | null>(null)
-  const [fraldasHoje, setFraldasHoje] = useState<RegistroFralda[]>([])
-  const [ontemAberto, setOntemAberto] = useState(false)
   const [tentandoReconectar, setTentandoReconectar] = useState(false)
-
-  const { obterInfoAutor } = useCuidadores(bebeAtivo?.id)
-
-  const autorSono = ultimoSono?.registrado_por ? obterInfoAutor(ultimoSono.registrado_por) : null
-
   const [historicoSonos, setHistoricoSonos] = useState<RegistroSono[]>([])
   const [historicoMamadas, setHistoricoMamadas] = useState<RegistroAmamentacao[]>([])
-
   const [tick, setTick] = useState(0)
 
-  const handleAgendarLembretes = useCallback(
-    (lembretes: any[]) => {
-      if (bebeAtivo) agendarLembretes(lembretes, bebeAtivo.nome)
-    },
-    [bebeAtivo, agendarLembretes]
-  )
+  const { obterInfoAutor } = useCuidadores(bebeAtivo?.id)
+  const autorSono = ultimoSono?.registrado_por ? obterInfoAutor(ultimoSono.registrado_por) : null
 
-  // Previsão dinâmica adaptativa (Histórico da Mariana + Ritmo Circadiano + Última Soneca)
+  // Previsão de soneca (janela de vigília pessoal + tabela da idade)
   const previsaoDinamica = useMemo(() => {
-    return calcularPrevisaoDinamica({
-      bebeAtivo,
-      sonoAtual,
-      ultimoSono,
-      historicoSonos,
-    })
+    return calcularPrevisaoDinamica({ bebeAtivo, sonoAtual, ultimoSono, historicoSonos })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bebeAtivo, sonoAtual, ultimoSono, historicoSonos, tick])
 
-  // Previsão de fome (intervalo real entre mamadas) e plano do dia (sonecas + hora de dormir + mamadas)
+  // Previsão de mamada (intervalo real entre mamadas)
   const previsaoFome = useMemo(() => {
     if (!bebeAtivo) return null
-    return preverProximaMamada({
-      mamadas: historicoMamadas,
-      idadeSemanas: previsaoDinamica.idadeSemanas,
-    })
+    return preverProximaMamada({ mamadas: historicoMamadas, idadeSemanas: previsaoDinamica.idadeSemanas })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bebeAtivo, historicoMamadas, previsaoDinamica.idadeSemanas, tick])
-
-  const planoDoDia = useMemo(() => {
-    if (!bebeAtivo) return null
-    return planejarDia({
-      idadeSemanas: previsaoDinamica.idadeSemanas,
-      sonoAtual,
-      ultimoSono,
-      historicoSonos,
-      previsao: previsaoDinamica,
-      fome: previsaoFome,
-    })
-  }, [bebeAtivo, sonoAtual, ultimoSono, historicoSonos, previsaoDinamica, previsaoFome])
 
   // Atualiza contadores a cada 30 segundos
   useEffect(() => {
@@ -173,44 +92,28 @@ export default function HomePage() {
   const bebeAtivoId = bebeAtivo?.id
   const bebeAtivoNome = bebeAtivo?.nome
 
-  // Carrega previsão do motor de sono apenas se notificações estiverem ativas
-  // (a previsão visual da Home é calculada localmente pelo motorSonoDinamico)
+  // Agenda aviso de soneca (a previsão visual é calculada localmente)
   const carregarPrevisao = useCallback(async () => {
-    if (!bebeAtivoId || !bebeAtivoNome || permissao !== 'granted') {
-      setLoadingPrevisao(false)
-      return
-    }
-    setLoadingPrevisao(true)
+    if (!bebeAtivoId || !bebeAtivoNome || permissao !== 'granted') return
     try {
       const { data } = await supabase.functions.invoke<RespostaPrever>('motor-sono', {
         body: { acao: 'prever', bebe_id: bebeAtivoId },
       })
-      if (data) {
-        setTimeline(data.timeline)
-        agendarSoneca(data.timeline, bebeAtivoNome)
-      }
+      if (data) agendarSoneca(data.timeline, bebeAtivoNome)
     } catch {
       /* silencioso */
-    } finally {
-      setLoadingPrevisao(false)
     }
   }, [bebeAtivoId, bebeAtivoNome, permissao, agendarSoneca])
 
-  // Carrega última fralda, fraldas de hoje, mamadas e sonos recentes (em
-  // paralelo) para calibrar previsões e montar resumo/linha do tempo
+  // Última fralda + 14 dias de mamadas/sonos para as previsões
   const carregarStatusRecente = useCallback(async () => {
     if (!bebeAtivoId) return
-
     const ateAgora = new Date(Date.now() + 60_000).toISOString()
-
-    // Janela de 14 dias: aprende intervalo de fome e padrão de sono da bebê
     const corte = new Date()
     corte.setDate(corte.getDate() - 14)
     const corteIso = corte.toISOString()
-    const hojeIso = inicioDoDia(0).toISOString()
-
     try {
-      const [fraldaRes, fraldasHojeRes, mamadasRes, sonosRes] = await Promise.all([
+      const [fraldaRes, mamadasRes, sonosRes] = await Promise.all([
         supabase
           .from('fraldas')
           .select('*')
@@ -219,14 +122,6 @@ export default function HomePage() {
           .order('horario', { ascending: false })
           .limit(1)
           .maybeSingle(),
-        supabase
-          .from('fraldas')
-          .select('*')
-          .eq('bebe_id', bebeAtivoId)
-          .gte('horario', hojeIso)
-          .lte('horario', ateAgora)
-          .order('horario', { ascending: false })
-          .limit(50),
         supabase
           .from('amamentacao')
           .select('*')
@@ -245,9 +140,7 @@ export default function HomePage() {
           .order('inicio', { ascending: false })
           .limit(150),
       ])
-
       if (fraldaRes.data) setUltimaFralda(fraldaRes.data)
-      if (fraldasHojeRes.data) setFraldasHoje(fraldasHojeRes.data)
       if (mamadasRes.data) {
         setHistoricoMamadas(mamadasRes.data)
         if (mamadasRes.data.length > 0) setUltimaAlim(mamadasRes.data[0])
@@ -267,101 +160,6 @@ export default function HomePage() {
   const dormindo = sonoAtual !== null
   const estadoDesdeIso = dormindo ? sonoAtual!.inicio : ultimoSono?.fim ?? null
 
-  // Resumo de hoje / ontem e linha do tempo (recalcula a cada tick de 30s)
-  const resumo = useMemo(() => {
-    void tick
-    const hojeIni = inicioDoDia(0)
-    const amanhaIni = inicioDoDia(1)
-    const ontemIni = inicioDoDia(-1)
-    return {
-      sonoHojeMin: minutosSonoNaJanela(historicoSonos, sonoAtual, hojeIni, amanhaIni),
-      mamadasHoje: contarNaJanela(historicoMamadas.map((m) => m.horario), hojeIni, amanhaIni),
-      fraldasHoje: fraldasHoje.length,
-      sonoOntemMin: minutosSonoNaJanela(historicoSonos, null, ontemIni, hojeIni),
-      mamadasOntem: contarNaJanela(historicoMamadas.map((m) => m.horario), ontemIni, hojeIni),
-    }
-  }, [historicoSonos, historicoMamadas, fraldasHoje, sonoAtual, tick])
-
-  const linhaTempoHoje = useMemo<ItemLinhaTempo[]>(() => {
-    const hojeIni = inicioDoDia(0).getTime()
-    const itens: ItemLinhaTempo[] = []
-    const dentroDeHoje = (iso: string) => new Date(iso).getTime() >= hojeIni
-
-    historicoSonos.forEach((s) => {
-      if (dentroDeHoje(s.inicio)) {
-        itens.push({
-          chave: `sono-inicio-${s.id}`,
-          icone: 'moon',
-          titulo: 'Dormiu',
-          sub: s.tipo === 'noite' ? 'Sono da noite' : 'Soneca',
-          horario: s.inicio,
-        })
-      }
-      if (s.fim && dentroDeHoje(s.fim)) {
-        itens.push({
-          chave: `sono-fim-${s.id}`,
-          icone: 'sun',
-          titulo: 'Acordou',
-          sub: `Dormiu ${formatarDuracao((new Date(s.fim).getTime() - new Date(s.inicio).getTime()) / 60_000)}`,
-          horario: s.fim,
-        })
-      }
-    })
-    if (sonoAtual && dentroDeHoje(sonoAtual.inicio)) {
-      itens.push({
-        chave: `sono-atual-${sonoAtual.id}`,
-        icone: 'moon',
-        titulo: 'Dormiu',
-        sub: 'Dormindo agora',
-        horario: sonoAtual.inicio,
-      })
-    }
-    historicoMamadas.forEach((m) => {
-      if (!dentroDeHoje(m.horario)) return
-      const detalhe =
-        m.tipo === 'peito'
-          ? m.lado === 'esquerdo'
-            ? 'Peito esquerdo'
-            : m.lado === 'direito'
-              ? 'Peito direito'
-              : m.lado === 'ambos'
-                ? 'Os dois lados'
-                : 'Peito'
-          : m.tipo === 'mamadeira'
-            ? m.volume_ml
-              ? `Mamadeira · ${m.volume_ml} ml`
-              : 'Mamadeira'
-            : 'Sólidos'
-      itens.push({
-        chave: `mamada-${m.id}`,
-        icone: 'baby',
-        titulo: 'Mamada',
-        sub: m.duracao_min ? `${detalhe} · ${m.duracao_min} min` : detalhe,
-        horario: m.horario,
-      })
-    })
-    fraldasHoje.forEach((f) => {
-      itens.push({
-        chave: `fralda-${f.id}`,
-        icone: 'drop',
-        titulo: 'Fralda',
-        sub: f.tipo === 'xixi' ? 'Xixi' : f.tipo === 'coco' ? 'Cocô' : 'Xixi e cocô',
-        horario: f.horario,
-      })
-    })
-    // Últimos registros conhecidos, caso as listas de hoje ainda não tenham chegado
-    if (itens.length === 0 && ultimaAlim && dentroDeHoje(ultimaAlim.horario)) {
-      itens.push({ chave: `mamada-${ultimaAlim.id}`, icone: 'baby', titulo: 'Mamada', horario: ultimaAlim.horario })
-    }
-    if (itens.length === 0 && ultimaFralda && dentroDeHoje(ultimaFralda.horario)) {
-      itens.push({ chave: `fralda-${ultimaFralda.id}`, icone: 'drop', titulo: 'Fralda', horario: ultimaFralda.horario })
-    }
-
-    return itens
-      .sort((a, b) => new Date(b.horario).getTime() - new Date(a.horario).getTime())
-      .slice(0, 8)
-  }, [historicoSonos, historicoMamadas, fraldasHoje, sonoAtual, ultimaAlim, ultimaFralda])
-
   const tentarReconectar = async () => {
     if (tentandoReconectar) return
     setTentandoReconectar(true)
@@ -373,15 +171,41 @@ export default function HomePage() {
     }
   }
 
+  // Mamada rápida abre no tipo da última mamada (mamadeira/peito)
+  const acaoMamada = ultimaAlim?.tipo === 'mamadeira' ? 'mamadeira' : 'amamentacao'
+
+  const botoesRapidos: { id: string; rotulo: string; icone: NomeIcone; sub?: string; acao: string }[] = [
+    {
+      id: 'mamada',
+      rotulo: 'Mamada',
+      icone: 'baby',
+      sub: ultimaAlim ? `última há ${tempoDecorrido(ultimaAlim.horario)}` : undefined,
+      acao: acaoMamada,
+    },
+    {
+      id: 'sono',
+      rotulo: 'Sono',
+      icone: 'moon',
+      sub: dormindo ? 'ajustar horário' : 'registrar horário',
+      acao: dormindo ? 'sono-ajustar' : 'soneca',
+    },
+    {
+      id: 'fralda',
+      rotulo: 'Fralda',
+      icone: 'drop',
+      sub: ultimaFralda ? `última há ${tempoDecorrido(ultimaFralda.horario)}` : undefined,
+      acao: 'fralda',
+    },
+  ]
+
   return (
     <div className="app-shell napper-app-shell">
-      <div className="home-v2 napper-home">
-        {/* 1. Header: nome + perfil */}
+      <div className="home-v2 napper-home home-limpa">
         <motion.header
           className="home-v2-header napper-header"
           initial={{ opacity: 0, y: -12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
+          transition={{ duration: 0.25 }}
         >
           <div>
             <p className="home-v2-saudacao">Olá{nome ? `, ${nome}` : ''}</p>
@@ -406,7 +230,6 @@ export default function HomePage() {
         </motion.header>
 
         {carregandoBebe ? (
-          /* Esqueleto enquanto o bebê/estado carrega */
           <div aria-busy="true" aria-label="Carregando">
             <div className="skel">
               <div className="skel-bar skel-bar-curta" />
@@ -420,7 +243,6 @@ export default function HomePage() {
           </div>
         ) : (
           <>
-            {/* 2. Sincronização com verdade de estado */}
             {realtimeConectado ? (
               <p className="rm-sync-linha" role="status">
                 <Icone nome="cloud-check" tamanho={20} />
@@ -448,7 +270,6 @@ export default function HomePage() {
               </div>
             )}
 
-            {/* Banner de notificações (se não concedido ainda) */}
             <AnimatePresence>
               {permissao === 'default' && (
                 <motion.button
@@ -458,7 +279,7 @@ export default function HomePage() {
                   initial={{ opacity: 0, y: -8 }}
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
-                  transition={{ duration: 0.25 }}
+                  transition={{ duration: 0.2 }}
                 >
                   <Bell size={16} className="notif-banner-icon" />
                   <span>Ativar avisos de soneca</span>
@@ -467,7 +288,8 @@ export default function HomePage() {
               )}
             </AnimatePresence>
 
-            {/* 3. Estado primeiro: tempo grande */}
+            {/* Estado — widget de um número só (BoardUI/WWV Para SaaS):
+                rótulo pequeno, tempo dominante, um fato curto embaixo */}
             <section className="rm-estado" aria-label="Estado atual">
               <p className="rm-estado-rotulo">
                 <Icone nome={dormindo ? 'moon' : 'sun'} tamanho={20} />
@@ -480,146 +302,79 @@ export default function HomePage() {
                 {estadoDesdeIso
                   ? `${dormindo ? 'Dormiu' : 'Acordou'} às ${horaCurta(estadoDesdeIso)}`
                   : 'Sem registro de sono ainda'}
-                {previsaoDinamica.labelChip && previsaoDinamica.valorChip
-                  ? ` · ${previsaoDinamica.labelChip}: ${previsaoDinamica.valorChip}`
-                  : ''}
               </p>
               {!dormindo && autorSono && (
                 <p className="rm-estado-autor">Registrado por {autorSono.textoBadge}</p>
               )}
-              {ultimaAlim && (
-                <p className="rm-estado-autor">
-                  Última mamada há {tempoDecorrido(ultimaAlim.horario)}
-                  {previsaoFome ? ` · próxima ~${previsaoFome.proximaHoraStr}` : ''}
-                </p>
-              )}
-              {ultimaFralda && (
-                <p className="rm-estado-autor">
-                  Última fralda há {tempoDecorrido(ultimaFralda.horario)}
-                </p>
-              )}
             </section>
 
-            {/* 4. Ação principal gigante logo abaixo do estado */}
+            {/* Dormiu agora / Acordou agora */}
             <SleepButton />
 
-            {/* 5. Grade rápida 2x2 */}
-            <div className="rm-grade-rapida">
-              {ACOES_RAPIDAS.map((acao) => (
+            {/* Previsões: dois stat-tiles lado a lado (BoardUI), hora grande,
+                base curta embaixo. Detalhe mora em Insights > Previsões. */}
+            <section className="rm-previsoes" aria-label="Próximas previsões">
+              <div className="rm-previsao">
+                <p className="rm-previsao-rotulo">
+                  <Icone nome="baby" tamanho={18} />
+                  Próxima mamada
+                </p>
+                <p className="rm-previsao-hora">
+                  {previsaoFome ? `~${previsaoFome.proximaHoraStr}` : '—'}
+                </p>
+                <p className="rm-previsao-sub">
+                  {previsaoFome
+                    ? `${textoAte(previsaoFome.minutosAte)} · ${
+                        previsaoFome.amostras >= 3
+                          ? `intervalo habitual ~${fmtIntervalo(previsaoFome.intervaloMin)}`
+                          : 'estimativa pela idade'
+                      }`
+                    : 'Registre uma mamada para prever'}
+                </p>
+              </div>
+
+              <div className="rm-previsao">
+                <p className="rm-previsao-rotulo">
+                  <Icone nome="moon" tamanho={18} />
+                  Próxima soneca
+                </p>
+                <p className="rm-previsao-hora">~{previsaoDinamica.proximoSonoHoraStr}</p>
+                <p className="rm-previsao-sub">
+                  {dormindo && previsaoDinamica.horaPrevistaAcordar
+                    ? `acorda ~${horaDe(previsaoDinamica.horaPrevistaAcordar)} · janela habitual ~${fmtIntervalo(previsaoDinamica.janela.ideal)}`
+                    : `${textoAte(previsaoDinamica.minutosAteProximoSono)} · ${
+                        previsaoDinamica.calibracaoInfo?.calibradoComHistorico
+                          ? `janela habitual ~${fmtIntervalo(previsaoDinamica.janela.ideal)}`
+                          : `janela pela idade ~${fmtIntervalo(previsaoDinamica.janela.ideal)}`
+                      }`}
+                </p>
+              </div>
+            </section>
+
+            {/* Botões rápidos */}
+            <div className="rm-grade-rapida rm-grade-3">
+              {botoesRapidos.map((botao) => (
                 <button
-                  key={acao.id}
+                  key={botao.id}
                   type="button"
-                  className="rm-acao-rapida"
-                  onClick={() => dispararAberturaAcao(acao.id)}
+                  className="rm-acao-rapida rm-acao-rapida-coluna"
+                  onClick={() => dispararAberturaAcao(botao.acao)}
                 >
-                  <Icone nome={acao.icone} tamanho={26} />
-                  {acao.rotulo}
+                  <Icone nome={botao.icone} tamanho={28} />
+                  <span>{botao.rotulo}</span>
+                  {botao.sub && <small>{botao.sub}</small>}
                 </button>
               ))}
             </div>
 
-            {/* 6. Resumo do dia em 3 números */}
-            <section className="rm-resumo" aria-label="Resumo de hoje">
-              <div className="rm-resumo-item">
-                <span className="rm-resumo-num">{formatarDuracao(resumo.sonoHojeMin)}</span>
-                <span className="rm-resumo-rotulo">de sono hoje</span>
-              </div>
-              <div className="rm-resumo-item">
-                <span className="rm-resumo-num">{resumo.mamadasHoje}</span>
-                <span className="rm-resumo-rotulo">mamadas hoje</span>
-              </div>
-              <div className="rm-resumo-item">
-                <span className="rm-resumo-num">{resumo.fraldasHoje}</span>
-                <span className="rm-resumo-rotulo">fraldas hoje</span>
-              </div>
-            </section>
-
-            {/* 7. Linha do tempo de hoje */}
-            <section aria-label="Registros de hoje">
-              <h2 className="rm-secao-titulo">Hoje</h2>
-              <div className="rm-linha-tempo">
-                {linhaTempoHoje.length === 0 ? (
-                  <p className="rm-vazio">Nenhum registro hoje ainda.</p>
-                ) : (
-                  linhaTempoHoje.map((item) => (
-                    <div className="rm-lt-item" key={item.chave}>
-                      <span className="rm-lt-icone">
-                        <Icone nome={item.icone} tamanho={22} />
-                      </span>
-                      <div className="rm-lt-texto">
-                        <p className="rm-lt-titulo">{item.titulo}</p>
-                        {item.sub && <p className="rm-lt-sub">{item.sub}</p>}
-                      </div>
-                      <span className="rm-lt-hora">{horaCurta(item.horario)}</span>
-                    </div>
-                  ))
-                )}
-              </div>
-            </section>
-
-            {/* 8. Ontem em sanfona */}
-            <div className={`rm-sanfona ${ontemAberto ? 'aberta' : ''}`}>
-              <button
-                type="button"
-                className="rm-sanfona-btn"
-                aria-expanded={ontemAberto}
-                onClick={() => setOntemAberto((v) => !v)}
-              >
-                Ontem
-                {!ontemAberto && (
-                  <span className="rm-sanfona-resumo">
-                    Sono {formatarDuracao(resumo.sonoOntemMin)} · {resumo.mamadasOntem} mamadas
-                  </span>
-                )}
-                <Icone nome="caret-down" tamanho={22} />
-              </button>
-              <div className="rm-sanfona-corpo">
-                <div className="rm-sanfona-interno">
-                  <p>
-                    Sono: <strong>{formatarDuracao(resumo.sonoOntemMin)}</strong>
-                  </p>
-                  <p>
-                    Mamadas: <strong>{resumo.mamadasOntem}</strong>
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* 9. Depois da ação: previsão e detalhe (nada removido) */}
-            <motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.35 }}
-            >
-              <CircadianClock
-                timeline={previsaoDinamica.timelineAdaptada}
-                sonoAtual={sonoAtual}
-                ultimoSono={ultimoSono}
-              />
-            </motion.div>
-
-            <SweetSpotCard previsao={previsaoDinamica} />
-
-            {planoDoDia && <PlanoDoDiaCard plano={planoDoDia} fome={previsaoFome} />}
-
-            <LembretesCardHome onAgendarNotificacoes={handleAgendarLembretes} />
-
-            <AcoesMaisAcessadas
-              onAbrirTodas={() => {
-                window.dispatchEvent(
-                  new CustomEvent('mariana-abrir-acao', {
-                    detail: { acao: 'abrir-drawer' },
-                  })
-                )
-              }}
-            />
+            {/* Últimos botões utilizados */}
+            <UltimosUsados excluir={['amamentacao', 'mamadeira', 'soneca', 'fralda', 'acordou', 'sono-ajustar']} />
           </>
         )}
 
         <div style={{ height: '5.5rem' }} />
       </div>
 
-      {/* Navegação inferior com Registrar central */}
       <BottomNav />
     </div>
   )

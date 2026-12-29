@@ -69,12 +69,12 @@ export default function SweetSpotCard({ previsao }: SweetSpotCardProps) {
             </p>
             {calibracaoInfo?.motivoAjuste && !dormindo && (
               <p className="sweetspot-ajuste-tag">
-                <span>⚡ {calibracaoInfo.motivoAjuste}</span>
+                <span>{calibracaoInfo.motivoAjuste}</span>
               </p>
             )}
             {calibracaoInfo?.calibradoComHistorico && !calibracaoInfo?.motivoAjuste && !dormindo && (
               <p className="sweetspot-ajuste-tag">
-                <span>✨ Calibrado com o ritmo real da Mariana</span>
+                <span>Calibrado com o ritmo real da Mariana</span>
               </p>
             )}
           </div>
@@ -138,7 +138,7 @@ export default function SweetSpotCard({ previsao }: SweetSpotCardProps) {
           )}
           <p className="sweetspot-msg-text">{mensagemDestaque}</p>
         </div>
-        <p className="sweetspot-msg-dica">💡 {dicaAcolhedora}</p>
+        <p className="sweetspot-msg-dica">{dicaAcolhedora}</p>
       </div>
 
       {/* 4. Próximos Ciclos Realistas (em vez da tabela estática) */}
@@ -152,7 +152,7 @@ export default function SweetSpotCard({ previsao }: SweetSpotCardProps) {
           {ciclosProjetados.map((ciclo, idx) => (
             <div key={idx} className="sweetspot-ciclo-card">
               <div className="ciclo-card-top">
-                <span className="ciclo-card-icone">{ciclo.icone}</span>
+                <span className="ciclo-card-icone">{ciclo.tipo === 'noite' ? <Moon size={18} /> : <Sun size={18} />}</span>
                 <span className="ciclo-card-hora">{ciclo.horaInicio}</span>
               </div>
               <p className="ciclo-card-titulo">{ciclo.titulo}</p>

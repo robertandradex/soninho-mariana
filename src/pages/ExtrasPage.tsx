@@ -6,6 +6,7 @@ import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 import BottomNav from '../components/BottomNav'
 import DocumentosTab from '../components/DocumentosTab'
+import LembretesCardHome from '../components/LembretesCardHome'
 import { useNotificacoes } from '../hooks/useNotificacoes'
 import { useRealtimeSync } from '../hooks/useRealtimeSync'
 import { useCuidadores } from '../hooks/useCuidadores'
@@ -32,7 +33,7 @@ interface Lembrete {
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────
-const TIPO_EMOJI: Record<string, string> = { consulta: '🩺', exame: '🔬', outro: '📌' }
+const TIPO_ROTULO: Record<string, string> = { consulta: 'Consulta', exame: 'Exame', outro: 'Outro' }
 const REC_LABEL: Record<string, string>  = { nenhuma: 'Uma vez', diaria: 'Diária', semanal: 'Semanal', mensal: 'Mensal' }
 
 function formatDH(iso: string) {
@@ -73,10 +74,10 @@ export default function ExtrasPage() {
           <h1 className="page-titulo">Família</h1>
           <div className="historico-abas historico-abas-scroll" style={{ marginBottom:'1.1rem' }}>
             {([
-              { id:'agenda',     label:'📅 Agenda'     },
-              { id:'vacinas',    label:'💉 Vacinas'    },
-              { id:'lembretes',  label:'🔔 Lembretes'  },
-              { id:'documentos', label:'📑 Documentos' },
+              { id:'agenda',     label:'Agenda'     },
+              { id:'vacinas',    label:'Vacinas'    },
+              { id:'lembretes',  label:'Lembretes'  },
+              { id:'documentos', label:'Documentos' },
             ] as { id: Aba; label: string }[]).map(a => (
               <button key={a.id} id={`btn-extras-${a.id}`}
                 className={`historico-aba-btn ${aba===a.id ? 'historico-aba-ativa' : ''}`}
@@ -187,7 +188,7 @@ function AgendaTab() {
               {(['consulta','exame','outro'] as const).map(t => (
                 <button key={t} className={`ob-chip ${tipo===t?'ob-chip-ativo':''}`}
                   onClick={() => setTipo(t)}>
-                  {TIPO_EMOJI[t]} {t.charAt(0).toUpperCase()+t.slice(1)}
+                  {TIPO_ROTULO[t]} {t.charAt(0).toUpperCase()+t.slice(1)}
                 </button>
               ))}
             </div>
@@ -214,13 +215,13 @@ function AgendaTab() {
         <>
           {futuros.length > 0 && (
             <div>
-              <p className="extras-secao-titulo">📅 Próximos</p>
+              <p className="extras-secao-titulo">Próximos</p>
               {futuros.map((ev,i) => {
                 const infoAutor = ev.registrado_por ? obterInfoAutor(ev.registrado_por) : null
                 return (
                   <motion.div key={ev.id} className="extras-item"
                     initial={{opacity:0,x:-14}} animate={{opacity:1,x:0}} transition={{delay:i*0.04}}>
-                    <span className="extras-emoji">{TIPO_EMOJI[ev.tipo]}</span>
+                    <span className="extras-emoji">{TIPO_ROTULO[ev.tipo]}</span>
                     <div className="extras-item-info">
                       <p className="extras-item-titulo">{ev.titulo}</p>
                       <p className="extras-item-sub">
@@ -250,13 +251,13 @@ function AgendaTab() {
           )}
           {passados.length > 0 && (
             <div style={{marginTop:'0.75rem'}}>
-              <p className="extras-secao-titulo" style={{opacity:0.5}}>✅ Concluídos / passados</p>
+              <p className="extras-secao-titulo" style={{opacity:0.5}}>Concluídos / passados</p>
               {passados.map((ev,i) => {
                 const infoAutor = ev.registrado_por ? obterInfoAutor(ev.registrado_por) : null
                 return (
                   <motion.div key={ev.id} className="extras-item extras-item-done"
                     initial={{opacity:0,x:-14}} animate={{opacity:1,x:0}} transition={{delay:i*0.04}}>
-                    <span className="extras-emoji" style={{opacity:0.5}}>{TIPO_EMOJI[ev.tipo]}</span>
+                    <span className="extras-emoji" style={{opacity:0.5}}>{TIPO_ROTULO[ev.tipo]}</span>
                     <div className="extras-item-info">
                       <p className="extras-item-titulo extras-item-done-txt">{ev.titulo}</p>
                       <p className="extras-item-sub">
@@ -365,7 +366,7 @@ function VacinasTab() {
             <button className="vacinas-grupo-header"
               onClick={() => setExpandida(expandida===vacinas[0].id ? null : vacinas[0].id)}>
               <span className="vacinas-grupo-label">
-                {todasTomadas ? '✅' : faixaAtual ? '⚡' : '⏳'} {grupo}
+                {todasTomadas ? '' : faixaAtual ? '' : ''} {grupo}
               </span>
               <span className="vacinas-grupo-prog">{vacinas.filter(v=>tomadas.has(v.id)).length}/{vacinas.length}</span>
               <ChevronDown size={14} style={{ transform: expandida===vacinas[0].id ? 'rotate(180deg)' : 'none', transition:'0.2s' }}/>
@@ -402,6 +403,7 @@ function VacinasTab() {
 // ══════════════════════════════════════════════════════════════════════════
 function LembretesTab() {
   const { bebeAtivo } = useBebe()
+  const { agendarLembretes } = useNotificacoes()
   const { user } = useAuth()
   const [lembretes, setLembretes] = useState<Lembrete[]>([])
   const [loading, setLoading] = useState(true)
@@ -455,6 +457,12 @@ function LembretesTab() {
 
   return (
     <div className="extras-tab">
+      {/* Checklist de hoje (morava na Home; tesoura 29/12) */}
+      <LembretesCardHome
+        onAgendarNotificacoes={(lista) => {
+          if (bebeAtivo) agendarLembretes(lista, bebeAtivo.nome)
+        }}
+      />
       <button id="btn-novo-lembrete" className="extras-fab" onClick={() => setMostrarForm(v=>!v)}>
         {mostrarForm ? <X size={18}/> : <Plus size={18}/>}
         {mostrarForm ? 'Cancelar' : 'Novo lembrete'}

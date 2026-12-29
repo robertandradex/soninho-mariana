@@ -25,32 +25,32 @@ function salvarLocal(bebeId: string, lista: RegistroConsulta[]): void {
 
 export const TIPOS_CONSULTA_CONFIG: Record<
   TipoConsulta,
-  { label: string; emoji: string; corBadge: string; bgBadge: string; descricao: string }
+  { label: string; corBadge: string; bgBadge: string; descricao: string }
 > = {
   periodica: {
     label: 'Rotina / Periódica',
-    emoji: '🩺',
+    
     corBadge: '#38bdf8',
     bgBadge: 'rgba(56, 189, 248, 0.14)',
     descricao: 'Puericultura, pediatra mensal e desenvolvimento',
   },
   emergencia: {
     label: 'Emergência / PS',
-    emoji: '🚨',
+    
     corBadge: '#f87171',
     bgBadge: 'rgba(248, 113, 113, 0.16)',
     descricao: 'Pronto-Socorro, febre, sintomas agudos ou urgência',
   },
   especialista: {
     label: 'Especialista',
-    emoji: '👨‍⚕️',
+    
     corBadge: '#c084fc',
     bgBadge: 'rgba(192, 132, 252, 0.14)',
     descricao: 'Oftalmo, cardio, gastro, otorrino, dermato...',
   },
   retorno: {
     label: 'Retorno',
-    emoji: '🔄',
+    
     corBadge: '#34d399',
     bgBadge: 'rgba(52, 211, 153, 0.14)',
     descricao: 'Reavaliação de exames ou acompanhamento pós-tratamento',

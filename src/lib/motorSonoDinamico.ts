@@ -73,6 +73,8 @@ export interface PrevisaoSonoDinamica {
   tempoAcordadaFormatado: string
   horaAcordouStr: string
   proximoSonoAlvo: Date
+  /** Quando dormindo: hora estimada de acordar; null se acordada */
+  horaPrevistaAcordar: Date | null
   proximoSonoHoraStr: string
   minutosAteProximoSono: number
   tempoAteProximoSonoStr: string
@@ -270,7 +272,9 @@ export function indiceJanelaAtual(historicoSonos: RegistroSono[] | undefined, ul
     if (ehSonoNoturno(s)) n = 0
     else if (dur >= 10 && dur <= 200) n++
   }
-  return n
+  // Teto 4: sem sono noturno registrado no histórico, a contagem atravessaria
+  // dias e o rótulo viraria "41ª janela do dia". A janela pessoal já usa min(4, n).
+  return Math.min(4, n)
 }
 
 /** Duração esperada do sono em andamento, usando o padrão pessoal. */
@@ -515,8 +519,26 @@ export function calcularPrevisaoDinamica(params: {
   const tempoAcordadaFormatado = formatarTempo(minutosAcordada)
   const horaAcordouStr = horarioAcordou.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
 
-  // 2. Próximo sono alvo baseado na Janela de Vigília
-  const proximoSonoAlvo = new Date(horarioAcordou.getTime() + janela.ideal * 60_000)
+  // 2. Próximo sono alvo baseado na Janela de Vigília.
+  // Dormindo: a próxima soneca só existe depois de acordar — alvo =
+  // acordar previsto + janela. (Antes era início do sono + janela, que
+  // caía no meio do sono em andamento.)
+  let horaPrevistaAcordar: Date | null = null
+  if (dormindo && params.sonoAtual) {
+    const duracaoEsperada = duracaoEsperadaSono({
+      inicio: new Date(params.sonoAtual.inicio),
+      padrao,
+      idadeSemanas,
+      sonoEstimadoBase: janela.sonoEstimadoCicloMin,
+    })
+    horaPrevistaAcordar = new Date(new Date(params.sonoAtual.inicio).getTime() + duracaoEsperada * 60_000)
+    if (horaPrevistaAcordar.getTime() < agora.getTime()) {
+      horaPrevistaAcordar = new Date(agora.getTime() + 10 * 60_000)
+    }
+  }
+  const proximoSonoAlvo = horaPrevistaAcordar
+    ? new Date(horaPrevistaAcordar.getTime() + janela.ideal * 60_000)
+    : new Date(horarioAcordou.getTime() + janela.ideal * 60_000)
   const proximoSonoHoraStr = proximoSonoAlvo.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
   const minutosAteProximoSono = Math.round((proximoSonoAlvo.getTime() - agora.getTime()) / 60_000)
 
@@ -589,35 +611,24 @@ export function calcularPrevisaoDinamica(params: {
 
   // 4. Labels dos Chips Rápidos da Home
   let labelChip = 'Próx. Soneca'
-  let iconeChip = '⛅'
+  let iconeChip = 'moon'
   let valorChip = tempoAteProximoSonoStr
 
   if (dormindo) {
     labelChip = 'Previsão Acordar'
-    iconeChip = ehNoite ? '🌙' : '☀️'
-    const duracaoEsperada = duracaoEsperadaSono({
-      inicio: new Date(params.sonoAtual!.inicio),
-      padrao,
-      idadeSemanas,
-      sonoEstimadoBase: janela.sonoEstimadoCicloMin,
-    })
-    let horaPrevistaAcordar = new Date(new Date(params.sonoAtual!.inicio).getTime() + duracaoEsperada * 60_000)
-    // Se já passou do esperado, nunca mostra horário no passado
-    if (horaPrevistaAcordar.getTime() < agora.getTime()) {
-      horaPrevistaAcordar = new Date(agora.getTime() + 10 * 60_000)
-    }
-    valorChip = `~${horaPrevistaAcordar.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
+    iconeChip = ehNoite ? 'moon' : 'sun'
+    valorChip = `~${horaPrevistaAcordar!.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
   } else if (minutosAcordada >= janela.ideal) {
     labelChip = 'Hora de Ninar'
-    iconeChip = '✨'
+    iconeChip = 'moon'
     valorChip = 'Agora'
   } else if (ehNoite) {
     labelChip = 'Voltar a dormir'
-    iconeChip = '🌙'
+    iconeChip = 'moon'
     valorChip = tempoAteProximoSonoStr
   } else {
     labelChip = 'Próx. Soneca'
-    iconeChip = '⛅'
+    iconeChip = 'moon'
     valorChip = tempoAteProximoSonoStr
   }
 
@@ -673,7 +684,7 @@ export function calcularPrevisaoDinamica(params: {
       tipo: tipoCiclo,
       titulo: nomeAmigavel,
       subtitulo: `~${duracaoHoras}h soninho (acorda ~${strFim})`,
-      icone: ehCicloNoite ? '🌙' : '⛅',
+      icone: ehCicloNoite ? 'moon' : 'sun',
     })
 
     // Próxima vigília após acordar (usa a janela real daquele período do dia, se conhecida)
@@ -685,19 +696,25 @@ export function calcularPrevisaoDinamica(params: {
   const timelineAdaptada: EventoTimeline[] = []
   timelineAdaptada.push({ evento: 'acordou', hora: horaAcordouStr })
 
+  // Confiança honesta: cresce com o histórico real, sem número fixo inventado
+  const confiancaPercentual =
+    padrao.qtdSonecas >= 20 ? 80 : padrao.qtdSonecas >= 8 ? 65 : padrao.qtdSonecas >= 3 ? 50 : 35
   ciclosProjetados.forEach((c) => {
     timelineAdaptada.push({
       evento: 'soneca',
       horaInicioPrevista: c.horaInicio,
       duracaoPrevistaMin: c.duracaoMin,
-      confiancaPercentual: 85,
-      fonte: 'padrao_pessoal',
+      confiancaPercentual,
+      fonte: padrao.qtdSonecas >= 3 ? 'padrao_pessoal' : 'tabela_padrao',
     })
   })
 
+  // Hora de dormir: a habitual dela quando conhecida; senão a referência da
+  // idade (mesma regra do plano do dia). Antes era '20:00' fixo.
+  const hDormirMin = padrao.horaDormirNoiteMin ?? (idadeSemanas <= 8 ? 21 * 60 : 20 * 60 + 30)
   timelineAdaptada.push({
     evento: 'hora_de_dormir_prevista',
-    hora: '20:00',
+    hora: `${String(Math.floor(hDormirMin / 60)).padStart(2, '0')}:${String(hDormirMin % 60).padStart(2, '0')}`,
   })
 
   return {
@@ -710,6 +727,7 @@ export function calcularPrevisaoDinamica(params: {
     tempoAcordadaFormatado,
     horaAcordouStr,
     proximoSonoAlvo,
+    horaPrevistaAcordar,
     proximoSonoHoraStr,
     minutosAteProximoSono,
     tempoAteProximoSonoStr,

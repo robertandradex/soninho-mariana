@@ -1,0 +1,235 @@
+/* ================================================================
+   TESOURA 2.1.0 — segunda rodada (29/12/2026)
+   Home limpa, histórico só no Histórico, app inteiro no mesmo estilo.
+   Cores atuais intactas (roxo cósmico/gradientes, tokens --rm-* da
+   remodelagem). Layout seguido de perto das fontes do Robert
+   (uso próprio, autorizado por ele), sem marca/arte de outro app:
+   - BoardUI / WWV Para SaaS: widget de um número só e stat-tiles
+     (rótulo pequeno + ícone, valor grande tabular, fato curto).
+   - Midone UI: hierarquia de raio (box > control > item), sheet,
+     tabs, timeline ponto+linha, skeleton, toast, vazio com ação.
+   - Transitions.dev: movimento explica origem — folha sobe do
+     rodapé, modal escala leve e escurece, indicador de aba desliza,
+     sanfona abre no lugar, sucesso aparece curto, botão reage já.
+   - One Page Love: coluna estreita e quieta, uma coisa por vez.
+   ================================================================ */
+
+/* Ritmo único da coluna (480px já vem da remodelagem) */
+.home-limpa, .page-content, .historico-page, .extras-page {
+  display: flex; flex-direction: column; gap: 0.85rem;
+}
+.rm-pilha { display: flex; flex-direction: column; gap: 0.85rem; }
+
+/* ---------- Previsões: dois stat-tiles (BoardUI/WWV) ---------- */
+.rm-previsoes {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;
+}
+.rm-previsao {
+  background: var(--rm-superficie);
+  border: 1px solid var(--rm-borda);
+  border-radius: 22px; padding: 1rem;
+  min-height: 118px;
+  display: flex; flex-direction: column; justify-content: center;
+}
+.rm-previsao-rotulo {
+  display: flex; align-items: center; gap: 0.45rem;
+  color: var(--rm-secundario); font-size: 0.85rem; font-weight: 600;
+}
+.rm-previsao-rotulo svg { color: var(--rm-ambar); }
+.rm-previsao-hora {
+  font-size: 2rem; font-weight: 800; letter-spacing: -0.02em;
+  line-height: 1.1; margin: 0.25rem 0;
+  color: var(--rm-texto); font-variant-numeric: tabular-nums;
+}
+.rm-previsao-sub { color: var(--rm-secundario); font-size: 0.82rem; line-height: 1.4; }
+
+/* ---------- Botões rápidos 3 + últimos usados ---------- */
+.rm-grade-3 { grid-template-columns: repeat(3, 1fr); }
+.rm-acao-rapida-coluna {
+  flex-direction: column; gap: 0.35rem;
+  min-height: 96px; padding: 0.8rem 0.4rem;
+}
+.rm-acao-rapida-coluna small {
+  color: var(--rm-secundario); font-size: 0.72rem; font-weight: 600;
+  line-height: 1.25; text-align: center;
+}
+.rm-ultimos {
+  display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.65rem;
+}
+.rm-ultimo-btn {
+  min-height: 76px; padding: 0.7rem 0.3rem;
+  border: 1px solid var(--rm-borda); border-radius: 20px;
+  background: var(--rm-superficie); color: var(--rm-texto);
+  font-size: 0.85rem; font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem;
+  cursor: pointer; touch-action: manipulation;
+  transition: transform 0.12s ease, background 0.12s ease;
+}
+.rm-ultimo-btn svg { color: var(--rm-ambar); }
+.rm-ultimo-btn:active { transform: scale(0.97); background: var(--rm-superficie-2); }
+@media (max-width: 380px) {
+  .rm-ultimos { grid-template-columns: repeat(2, 1fr); }
+  .rm-previsao-hora { font-size: 1.7rem; }
+}
+
+/* Dica curta de campo (ex.: última mamadeira pré-preenchida) */
+.rm-campo-dica {
+  color: var(--rm-secundario); font-size: 0.85rem; line-height: 1.4;
+  margin: 0.15rem 0 0.5rem;
+}
+
+/* ---------- Superfícies únicas no app todo (Midone: box/control/item) ---------- */
+.napper-trends-header, .consultas-header-card, .historico-vazio-card,
+.extras-item, .extras-form, .napper-age-card, .napper-leap-details-card,
+.napper-atv-card, .auth-card, .doc-empty-state, .lembretes-vazio-card,
+.historico-card, .consulta-card-item, .napper-lembretes-card,
+.plano-dia-card, .napper-sweetspot-card, .napper-timeline-card {
+  background: var(--rm-superficie);
+  border: 1px solid var(--rm-borda);
+  border-radius: 22px;
+  color: var(--rm-texto);
+  box-shadow: none;
+}
+.napper-trends-title, .page-titulo { font-size: 1.55rem; letter-spacing: -0.02em; }
+.napper-trends-desc, .page-subtitulo { color: var(--rm-secundario); font-size: 0.9rem; }
+
+/* Abas: pill grossa, indicador desliza (Transitions: tabs-sliding) */
+.napper-tabs-scroll, .historico-abas-scroll {
+  display: flex; gap: 0.5rem; overflow-x: auto; padding-bottom: 0.25rem;
+  scrollbar-width: none;
+}
+.napper-tabs-scroll::-webkit-scrollbar, .historico-abas-scroll::-webkit-scrollbar { display: none; }
+.napper-tab-pill, .historico-aba-btn {
+  min-height: 56px; flex: none;
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.7rem 1.05rem; border-radius: 999px;
+  background: var(--rm-superficie); border: 1px solid var(--rm-borda);
+  color: var(--rm-secundario); font-size: 0.95rem; font-weight: 700;
+  cursor: pointer; touch-action: manipulation;
+  transition: background 0.18s ease, color 0.18s ease, transform 0.12s ease;
+}
+.napper-tab-pill:active, .historico-aba-btn:active { transform: scale(0.97); }
+.napper-tab-pill-ativo, .historico-aba-ativa {
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  border-color: rgba(167, 139, 250, 0.5); color: #ffffff;
+}
+.napper-tab-ico { display: flex; }
+.napper-filter-btn {
+  min-height: 52px; border-radius: 999px;
+  background: var(--rm-superficie); border: 1px solid var(--rm-borda);
+  color: var(--rm-secundario); font-weight: 700; cursor: pointer;
+}
+.napper-filter-btn.active {
+  background: rgba(139, 92, 246, 0.16); color: var(--rm-ambar);
+  border-color: var(--rm-ambar);
+}
+
+/* Timeline do Histórico e do plano (Midone: ponto, título, detalhe, quando) */
+.historico-card-icon-wrap, .plano-item-bolinha, .plano-fome-ico,
+.lembrete-emoji, .vazio-emoji, .doc-empty-emoji, .doc-modal-icon-badge,
+.lembretes-head-icon, .lembretes-vazio-icon, .modal-topo-icon,
+.napper-chip-emoji, .ciclo-card-icone {
+  display: grid; place-items: center; flex: none;
+  color: var(--rm-ambar);
+}
+.historico-card-icon-wrap {
+  width: 48px; height: 48px; border-radius: 50%;
+  background: var(--rm-superficie-2);
+}
+.plano-item-bolinha {
+  width: 32px; height: 32px; border-radius: 50%;
+  background: var(--rm-superficie-2);
+}
+.vazio-emoji, .doc-empty-emoji {
+  width: 72px; height: 72px; border-radius: 22px; margin: 0 auto 0.8rem;
+  background: rgba(139, 92, 246, 0.14);
+}
+
+/* Vazios: ícone em tile, título, uma frase, ação grossa (Midone) */
+.historico-vazio, .historico-vazio-card, .doc-empty-state, .lembretes-vazio-card {
+  text-align: center; color: var(--rm-secundario); line-height: 1.5;
+  padding: 1.6rem 1.2rem;
+}
+.historico-vazio-card h4, .doc-empty-title { color: var(--rm-texto); font-size: 1.05rem; }
+
+/* Carregamento: skeleton no formato do conteúdo (Transitions/Midone) */
+.historico-skeleton, .historico-loading {
+  background: var(--rm-superficie); border: 1px solid var(--rm-borda);
+  border-radius: 20px; color: var(--rm-secundario);
+}
+.historico-loading {
+  display: flex; flex-direction: column; align-items: center; gap: 0.8rem;
+  padding: 2rem 1rem;
+}
+
+/* Formulários: campo grosso, chip de opção sem emoji, salvar grosso */
+.modal-form { display: flex; flex-direction: column; gap: 0.85rem; }
+.modal-titulo { font-size: 1.25rem; letter-spacing: -0.01em; }
+.napper-chip-card {
+  min-height: 72px; border-radius: 18px;
+  background: var(--rm-fundo); border: 1px solid var(--rm-borda);
+  color: var(--rm-texto); font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.3rem;
+  cursor: pointer; touch-action: manipulation;
+  transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+}
+.napper-chip-card:active { transform: scale(0.97); }
+.napper-chip-ativo {
+  background: rgba(139, 92, 246, 0.16);
+  border-color: var(--rm-ambar); color: var(--rm-texto);
+}
+.napper-chip-sub { color: var(--rm-secundario); font-size: 0.78rem; font-weight: 600; }
+.napper-quick-num-btn {
+  min-height: 56px; padding: 0.6rem 0.9rem; border-radius: 16px;
+  background: var(--rm-fundo); border: 1px solid var(--rm-borda);
+  color: var(--rm-texto); font-weight: 800; font-variant-numeric: tabular-nums;
+  cursor: pointer; touch-action: manipulation;
+  transition: transform 0.12s ease, background 0.15s ease;
+}
+.napper-quick-num-btn:active { transform: scale(0.97); }
+.napper-quick-num-btn.active {
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9);
+  border-color: rgba(167, 139, 250, 0.5); color: #ffffff;
+}
+.extras-fab {
+  min-height: 60px; border-radius: 18px; width: 100%;
+  display: flex; align-items: center; justify-content: center; gap: 0.5rem;
+  background: var(--rm-superficie); border: 1px solid var(--rm-borda);
+  color: var(--rm-texto); font-size: 1rem; font-weight: 800; cursor: pointer;
+}
+
+/* Folha/drawer/modal: sobe do rodapé, backdrop escurece (Transitions) */
+.modal-overlay, .napper-drawer-backdrop {
+  background: rgba(5, 4, 15, 0.75);
+  animation: rm-backdrop 0.2s ease;
+}
+@keyframes rm-backdrop { from { opacity: 0; } }
+.napper-drawer-sheet, .napper-modal-card, .modal-card {
+  border-radius: 26px 26px 0 0;
+  animation: rm-folha-sobe 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Sucesso/erro: aparece curto, sem prender (Transitions: success-check) */
+.modal-sucesso {
+  display: flex; flex-direction: column; align-items: center; gap: 0.7rem;
+  padding: 2rem 1rem; text-align: center; font-weight: 700; font-size: 1.05rem;
+  animation: rm-sucesso-pop 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.modal-sucesso-icon { color: var(--rm-ok); }
+@keyframes rm-sucesso-pop {
+  from { transform: scale(0.94); opacity: 0; }
+}
+.auth-erro, .rm-erro-inline {
+  background: var(--rm-falha-fundo); border: 1px solid var(--rm-falha-borda);
+  border-radius: 16px; padding: 0.9rem 1rem; color: var(--rm-texto);
+  font-weight: 600; line-height: 1.45;
+}
+.auth-sucesso {
+  background: rgba(74, 222, 128, 0.12); border: 1px solid rgba(74, 222, 128, 0.35);
+  border-radius: 16px; padding: 0.9rem 1rem; color: var(--rm-texto); font-weight: 600;
+}
+
+/* Botão reage já (0,1s) em tudo que é tocável */
+button { touch-action: manipulation; }
+.btn-primary:active, .btn-salvar-destaque:active, .auth-btn-primary:active,
+.sleep-button:active, .bottom-nav-fab:active { transform: scale(0.98); }
