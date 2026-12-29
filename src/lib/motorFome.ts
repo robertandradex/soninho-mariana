@@ -26,7 +26,7 @@ export interface PrevisaoFome {
 }
 
 function hhmm(d: Date): string {
-  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
 type SlotFome = 'manha' | 'tarde' | 'noite' | 'madrugada'

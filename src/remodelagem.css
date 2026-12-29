@@ -1,50 +1,28 @@
 /* ================================================================
-   REMODELAGEM 2.0.0 — paleta quente adulta de madrugada
+   REMODELAGEM 2.0.0 — cores atuais preservadas (pedido do Robert 29/12)
    Importado DEPOIS de index.css: sobrescreve tokens e classes
    existentes sem apagar a folha original. Direção aprovada no
    protótipo (soninho-remodelagem/prototipo-soninho.html):
-   estado primeiro, botão grosso de uma mão, sem pastel infantil,
+   estado primeiro, botão grosso de uma mão, paleta de hoje intacta,
    sem emoji como ícone nas telas principais, movimento curto
    explicando estado, prefers-reduced-motion respeitado.
    ================================================================ */
 
+/* Cores de hoje, sem troca de paleta: os --rm-* só apontam para
+   os tokens e tons que o Soninho já usa (roxo cósmico). */
 :root {
-  --rm-fundo: #211d18;
-  --rm-superficie: #2a251e;
-  --rm-superficie-2: #332c23;
-  --rm-borda: #40382c;
-  --rm-borda-forte: #554a3a;
-  --rm-texto: #f3ede4;
-  --rm-secundario: #cbbfa9;
-  --rm-ambar: #e8b04b;
-  --rm-ambar-texto: #241a08;
-  --rm-falha-fundo: #4a2c22;
-  --rm-falha-borda: #8a5a44;
-  --rm-ok: #b7c9a8;
-
-  /* Tokens antigos reapontados para a paleta quente: tudo que já
-     usava var(--...) muda junto, sem caçar classe por classe. */
-  --bg-primary: #211d18;
-  --bg-secondary: #2a251e;
-  --bg-main: #211d18;
-  --bg-card: #2a251e;
-  --bg-card-hover: #332c23;
-  --border: #40382c;
-  --border-strong: #554a3a;
-  --text-primary: #f3ede4;
-  --text-secondary: #cbbfa9;
-  --text-muted: #a89a83;
-  --purple-400: #e8b04b;
-  --purple-500: #e8b04b;
-  --purple-600: #c9932f;
-  --purple-glow: rgba(232, 176, 75, 0.28);
-  --indigo-400: #cbbfa9;
-  --pink-400: #d9a05b;
-  --cyan-400: #cbbfa9;
-  --amber-400: #e8b04b;
-  --green-400: #b7c9a8;
-  --shadow-glow: 0 0 40px rgba(232, 176, 75, 0.14);
-  --shadow-card: 0 8px 32px rgba(0, 0, 0, 0.45);
+  --rm-fundo: #0b0a18;
+  --rm-superficie: #15132b;
+  --rm-superficie-2: rgba(255, 255, 255, 0.07);
+  --rm-borda: rgba(255, 255, 255, 0.08);
+  --rm-borda-forte: rgba(255, 255, 255, 0.15);
+  --rm-texto: #f0f0ff;
+  --rm-secundario: rgba(240, 240, 255, 0.6);
+  --rm-ambar: #a78bfa;
+  --rm-ambar-texto: #ffffff;
+  --rm-falha-fundo: rgba(248, 113, 113, 0.12);
+  --rm-falha-borda: rgba(248, 113, 113, 0.35);
+  --rm-ok: #4ade80;
 }
 
 html, body, #root { background: var(--rm-fundo); }
@@ -69,7 +47,7 @@ body { color: var(--rm-texto); }
 .splash-btn-recarregar {
   min-height: 64px; min-width: 220px;
   padding: 0.9rem 1.6rem; border-radius: 18px;
-  background: var(--rm-ambar); color: var(--rm-ambar-texto);
+  background: linear-gradient(135deg, #c084fc 0%, #7c3aed 100%); color: #ffffff;
   font-weight: 800; font-size: 1rem; cursor: pointer;
 }
 .auth-spinner {
@@ -143,13 +121,13 @@ body { color: var(--rm-texto); }
   touch-action: manipulation;
 }
 .sleep-button-dormir, .sleep-button-acordar {
-  background: var(--rm-ambar);
-  color: var(--rm-ambar-texto);
-  box-shadow: 0 10px 28px rgba(232, 176, 75, 0.25);
+  background: linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%);
+  color: #ffffff;
+  box-shadow: 0 10px 28px rgba(139, 92, 246, 0.25);
 }
 .sleep-button-dormir:hover:not(:disabled),
 .sleep-button-acordar:hover:not(:disabled) {
-  box-shadow: 0 12px 34px rgba(232, 176, 75, 0.35);
+  box-shadow: 0 12px 34px rgba(139, 92, 246, 0.35);
 }
 .sleep-button-pulse, .sleep-button-pulse-2 { display: none; }
 .sleep-button-status { color: var(--rm-secundario); font-size: 0.9rem; }
@@ -318,23 +296,23 @@ body { color: var(--rm-texto); }
 
 /* ---------- BottomNav ---------- */
 .bottom-nav, .napper-bottom-nav {
-  background: rgba(42, 37, 30, 0.96);
+  background: rgba(13, 12, 29, 0.88);
   border-top: 1px solid var(--rm-borda);
 }
 .bottom-nav-inner { min-height: 56px; justify-content: center; padding: 6px 10px; }
-.bottom-nav-indicator { background: rgba(232, 176, 75, 0.16); }
+.bottom-nav-indicator { background: rgba(139, 92, 246, 0.16); }
 .bottom-nav-icon { color: var(--rm-secundario); display: flex; }
 .bottom-nav-icon-ativo { color: var(--rm-ambar); }
 .bottom-nav-label { color: var(--rm-secundario); font-size: 0.72rem; }
 .bottom-nav-label-ativo { color: var(--rm-ambar); font-weight: 700; }
 .bottom-nav-fab {
   width: 60px; height: 60px;
-  background: var(--rm-ambar); color: var(--rm-ambar-texto);
-  box-shadow: 0 8px 24px rgba(232, 176, 75, 0.35), 0 0 0 4px var(--rm-fundo);
+  background: linear-gradient(135deg, #c084fc 0%, #7c3aed 100%); color: #ffffff;
+  box-shadow: 0 8px 24px rgba(139, 92, 246, 0.35), 0 0 0 4px var(--rm-fundo);
 }
 
 /* ---------- Drawer de ações / modais (folha inferior) ---------- */
-.napper-drawer-backdrop { background: rgba(10, 8, 5, 0.72); }
+.napper-drawer-backdrop { background: rgba(5, 4, 15, 0.75); }
 .napper-drawer-sheet, .napper-modal-card, .modal-card {
   background: var(--rm-superficie);
   border-top-color: var(--rm-borda);
@@ -375,9 +353,9 @@ body { color: var(--rm-texto); }
 .ob-input { min-height: 56px; font-size: 1rem; }
 .ob-input:focus, .auth-input:focus {
   border-color: var(--rm-ambar);
-  box-shadow: 0 0 0 3px rgba(232, 176, 75, 0.22);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.22);
 }
-.ob-input::placeholder, .auth-input::placeholder { color: #8d7f68; }
+.ob-input::placeholder, .auth-input::placeholder { color: rgba(240,240,255,0.35); }
 .ob-chip {
   min-height: 56px; padding: 0.65rem 1rem;
   background: var(--rm-fundo); border-color: var(--rm-borda);
@@ -386,15 +364,15 @@ body { color: var(--rm-texto); }
 }
 .ob-chip:hover { background: var(--rm-superficie-2); border-color: var(--rm-borda-forte); }
 .ob-chip-ativo {
-  background: var(--rm-ambar); border-color: var(--rm-ambar);
-  color: var(--rm-ambar-texto); font-weight: 700;
+  background: linear-gradient(135deg, #8b5cf6, #6d28d9); border-color: rgba(167,139,250,.5);
+  color: #ffffff; font-weight: 700;
 }
 .ob-opcao-card {
   background: var(--rm-fundo); border-color: var(--rm-borda);
   color: var(--rm-texto); min-height: 64px;
 }
 .ob-opcao-ativa {
-  background: rgba(232, 176, 75, 0.16);
+  background: rgba(139, 92, 246, 0.16);
   border-color: var(--rm-ambar); color: var(--rm-texto);
 }
 .napper-nudge-bar button {
@@ -404,7 +382,7 @@ body { color: var(--rm-texto); }
 }
 .napper-nudge-bar button:active { background: var(--rm-superficie-2); }
 .napper-nudge-bar .nudge-agora {
-  background: rgba(232, 176, 75, 0.16);
+  background: rgba(139, 92, 246, 0.16);
   border-color: var(--rm-ambar); color: var(--rm-ambar);
 }
 .lembrete-toggle {
@@ -413,23 +391,23 @@ body { color: var(--rm-texto); }
   color: var(--rm-secundario);
 }
 .lembrete-toggle-on {
-  background: rgba(232, 176, 75, 0.18);
+  background: rgba(139, 92, 246, 0.18);
   border-color: var(--rm-ambar); color: var(--rm-ambar);
 }
 
 /* ---------- Botões de salvar / primários ---------- */
 .btn-primary, .btn-salvar-destaque, .auth-btn-primary {
   min-height: 64px;
-  background: var(--rm-ambar);
-  color: var(--rm-ambar-texto) !important;
-  border-color: var(--rm-ambar);
-  box-shadow: 0 6px 22px rgba(232, 176, 75, 0.3);
+  background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 50%, #6d28d9 100%);
+  color: #ffffff !important;
+  border-color: rgba(255, 255, 255, 0.22);
+  box-shadow: 0 6px 22px rgba(139, 92, 246, 0.45);
   font-size: 1.05rem;
 }
 .btn-salvar-destaque-emerald {
-  background: var(--rm-ambar) !important;
-  box-shadow: 0 6px 22px rgba(232, 176, 75, 0.3) !important;
-  border-color: var(--rm-ambar) !important;
+  background: linear-gradient(135deg, #10b981 0%, #059669 100%) !important;
+  box-shadow: 0 6px 22px rgba(16, 185, 129, 0.4) !important;
+  border-color: rgba(52, 211, 153, 0.4) !important;
 }
 #btn-salvar-registro, .modal-acoes .ob-btn-avancar { min-height: 64px !important; }
 
@@ -492,7 +470,7 @@ body { color: var(--rm-texto); }
   font-weight: 700; width: 100%;
   animation: rm-toast-sobe 0.22s ease;
 }
-.rm-toast-desfazer {
+ .rm-toast-desfazer {
   margin-left: auto; min-height: 48px; padding: 0.6rem 1rem;
   border: 0; border-radius: 12px;
   background: var(--rm-ambar-texto); color: var(--rm-texto);
@@ -522,7 +500,7 @@ body { color: var(--rm-texto); }
   color: var(--rm-secundario);
 }
 .historico-aba-ativa, .curva-tab-ativo {
-  background: rgba(232, 176, 75, 0.16); color: var(--rm-ambar);
+  background: rgba(139, 92, 246, 0.16); color: var(--rm-ambar);
   border-color: var(--rm-ambar);
 }
 
@@ -541,3 +519,49 @@ body { color: var(--rm-texto); }
 .bottom-nav-fab-wrap {
   flex-direction: column; gap: 3px; top: -16px;
 }
+
+/* ---------- Correções da conferência visual (29/12) ---------- */
+/* 1. Cabeçalho Mamada/Fralda: uma linha, X no canto (igual Remédio/Temperatura) */
+.modal-topo {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 0.75rem; margin-bottom: 1rem; flex-shrink: 0;
+}
+.modal-titulo-wrap { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+.modal-topo-icon { display: flex; font-size: 1.35rem; line-height: 1; }
+.modal-btn-fechar {
+  width: 48px; height: 48px; flex: none; border-radius: 50%;
+  background: rgba(255,255,255,0.08); color: var(--rm-texto);
+  display: grid; place-items: center; cursor: pointer;
+}
+.modal-drag-handle {
+  width: 42px; height: 4.5px; border-radius: 3px;
+  background: rgba(255,255,255,0.25); margin: 0 auto 0.85rem;
+}
+/* Abertura de folha: sobe do botão/rodapé, curta */
+.napper-drawer-sheet, .napper-modal-card, .modal-card {
+  animation: rm-folha-sobe 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes rm-folha-sobe { from { transform: translateY(28px); opacity: 0.4; } }
+/* 2. Largura única: conteúdo, folhas e navegação na mesma coluna */
+.napper-drawer-sheet, .napper-modal-card, .modal-card {
+  width: 100%; max-width: 480px; margin-inline: auto;
+}
+.napper-bottom-nav, .bottom-nav {
+  left: 50%; right: auto; transform: translateX(-50%);
+  width: 100%; max-width: 480px;
+}
+.page-content { width: 100%; max-width: 480px; margin-inline: auto; }
+/* 3. Chip selecionado legível */
+.ob-chip-ativo { color: #ffffff; }
+/* 6. Chips do Histórico: fade à direita indicando rolagem */
+.historico-filter-chips, .historico-abas-scroll {
+  -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 88%, transparent 100%);
+  padding-right: 2rem;
+}
+/* Sanfona com resumo fechado */
+.rm-sanfona-resumo { color: var(--rm-secundario); font-size: 0.88rem; font-weight: 600; margin-left: auto; margin-right: 0.5rem; }
+/* Troca de aba: indicador desliza */
+.bottom-nav-indicator { transition: opacity 0.2s ease, transform 0.2s ease; }
+.bottom-nav-item { transition: transform 0.15s ease; }
+.bottom-nav-item:active { transform: scale(0.94); }

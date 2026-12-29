@@ -44,7 +44,7 @@ export function formatarHoraLocal(iso?: string | null): string {
   try {
     const d = new Date(iso)
     if (isNaN(d.getTime())) return ''
-    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
   } catch {
     return ''
   }

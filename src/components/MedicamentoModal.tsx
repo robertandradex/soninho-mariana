@@ -132,7 +132,7 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
     if (!ultimaDose.dose) return 'Sem dose registrada deste remédio'
     const d = ultimaDose.dose
     const quando = new Date(d.horario)
-    const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
     const diffMin = Math.floor((Date.now() - quando.getTime()) / 60_000)
     const ha =
       diffMin < 1

@@ -44,7 +44,7 @@ function formatarDuracao(minutos: number): string {
 }
 
 function horaCurta(iso: string): string {
-  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
 function inicioDoDia(deslocamentoDias = 0): Date {
@@ -566,6 +566,11 @@ export default function HomePage() {
                 onClick={() => setOntemAberto((v) => !v)}
               >
                 Ontem
+                {!ontemAberto && (
+                  <span className="rm-sanfona-resumo">
+                    Sono {formatarDuracao(resumo.sonoOntemMin)} · {resumo.mamadasOntem} mamadas
+                  </span>
+                )}
                 <Icone nome="caret-down" tamanho={22} />
               </button>
               <div className="rm-sanfona-corpo">

@@ -722,7 +722,7 @@ export function exportarCSV(dados: DadosCompletosBebe, nomeBebe: string): void {
   linhas.forEach((l) => {
     const d = new Date(l.dataHora)
     const dataStr = isNaN(d.getTime()) ? l.dataHora : d.toLocaleDateString('pt-BR')
-    const horaStr = isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    const horaStr = isNaN(d.getTime()) ? '' : d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
 
     csvLinhas.push([
       escapeCsv(dataStr),

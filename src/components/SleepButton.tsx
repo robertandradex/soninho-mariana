@@ -74,7 +74,7 @@ export default function SleepButton() {
       {/* Estado atual */}
       <p className="sleep-button-status">
         {dormindo
-          ? `Dormindo desde ${new Date(sonoAtual!.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+          ? `Dormindo desde ${new Date(sonoAtual!.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
           : 'Acordada agora'}
       </p>
 

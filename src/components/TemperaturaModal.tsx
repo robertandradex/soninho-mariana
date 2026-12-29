@@ -137,7 +137,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
           dosagem: remedioDose.trim(),
           via: 'oral',
           horario: horarioIso,
-          motivo: `Febre (${temperatura.toFixed(1)}°C)`,
+          motivo: `Febre (${temperatura.toFixed(1).replace('.', ',')}°C)`,
           observacao: observacao.trim() || undefined,
           userId: user?.id,
           usuarioNome: user?.user_metadata?.nome || 'Responsável',
@@ -259,7 +259,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
                   −
                 </button>
                 <div className="rm-stepper-valor" style={{ color: statusClini.cor }}>
-                  {temperatura.toFixed(1)}
+                  {temperatura.toFixed(1).replace('.', ',')}
                   <span style={{ fontSize: '1.5rem', fontWeight: 600 }}> °C</span>
                 </div>
                 <button
@@ -299,7 +299,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
                       cursor: 'pointer',
                     }}
                   >
-                    {val.toFixed(1)}°C
+                    {val.toFixed(1).replace('.', ',')}°C
                   </button>
                 ))}
               </div>
@@ -481,7 +481,7 @@ export default function TemperaturaModal({ onFechar, onSalvo, temperaturaEdicao 
                 ) : (
                   <>
                     <Save size={20} strokeWidth={2.4} />
-                    <span>Salvar Temperatura ({temperatura.toFixed(1)}°C)</span>
+                    <span>Salvar Temperatura ({temperatura.toFixed(1).replace('.', ',')}°C)</span>
                   </>
                 )}
               </button>

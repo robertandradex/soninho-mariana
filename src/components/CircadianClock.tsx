@@ -97,7 +97,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
   // Hora formatada que acordou
   const horaAcordouStr = useMemo(() => {
     if (ultimoSono?.fim) {
-      return new Date(ultimoSono.fim).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+      return new Date(ultimoSono.fim).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
     }
     if (eventoAcordou) return eventoAcordou.hora
     return '07:00'
@@ -118,7 +118,7 @@ export default function CircadianClock({ timeline, sonoAtual, ultimoSono }: Prop
     : '< 1 min'
 
   const horaInicioDormindoStr = dormindo
-    ? new Date(sonoAtual.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    ? new Date(sonoAtual.inicio).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
     : null
 
   // Sono atual em andamento (arco do início até agora)

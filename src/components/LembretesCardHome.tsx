@@ -34,7 +34,7 @@ function getEmojiTitulo(titulo: string): string {
 function formatarHora(dataHoraIso: string): string {
   try {
     const d = new Date(dataHoraIso)
-    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    return d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
   } catch {
     return '10:00'
   }
