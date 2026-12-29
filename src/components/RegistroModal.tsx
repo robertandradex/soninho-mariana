@@ -1,5 +1,5 @@
 import { createPortal } from 'react-dom'
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { motion } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useBebe } from '../contexts/BebeContext'
@@ -91,6 +91,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
   // --- campos de alimentação ---
   const [tipoAlim, setTipoAlim] = useState<'mamadeira' | 'peito' | 'solidos'>('mamadeira')
   const [lado, setLado] = useState<'esquerdo' | 'direito' | 'ambos'>('esquerdo')
+  const ladoTocadoRef = useRef(false)
   const [duracaoMin, setDuracaoMin] = useState('')
   const [volumeMl, setVolumeMl] = useState('')
   const [origemMamadeira, setOrigemMamadeira] = useState<'formula' | 'ordenhado'>('formula')
@@ -165,6 +166,34 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
       }
     }
   }, [config])
+
+
+  // Mamada nova no peito: pré-seleciona o lado oposto ao da última mamada
+  // (consulta leve de 1 registro; se falhar ou a última foi "ambos",
+  // mantém o padrão atual). Não sobrescreve se a pessoa já tocou num lado.
+  const bebeAtivoIdModal = bebeAtivo?.id
+  useEffect(() => {
+    if (config.modo !== 'criar' || config.categoria !== 'alimentacao' || config.subTipo !== 'peito') return
+    if (!bebeAtivoIdModal) return
+    let ativo = true
+    supabase
+      .from('amamentacao')
+      .select('lado')
+      .eq('bebe_id', bebeAtivoIdModal)
+      .eq('tipo', 'peito')
+      .not('lado', 'is', null)
+      .order('horario', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+      .then(({ data }) => {
+        if (!ativo || ladoTocadoRef.current) return
+        if (data?.lado === 'esquerdo') setLado('direito')
+        else if (data?.lado === 'direito') setLado('esquerdo')
+      })
+    return () => {
+      ativo = false
+    }
+  }, [config, bebeAtivoIdModal])
 
   // Ajuste rápido de minutos (Nudge estilo Napper)
   const ajustarMinutos = (deltaMin: number, target: 'horario' | 'inicio' | 'fim' = 'horario') => {
@@ -967,15 +996,15 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                       <label className="modal-label">Lado do Peito</label>
                       <div className="modal-chips">
                         {[
-                          { v: 'esquerdo' as const, label: '👈 Esquerdo' },
-                          { v: 'direito' as const, label: 'Direito 👉' },
-                          { v: 'ambos' as const, label: '🔄 Ambos' },
+                          { v: 'esquerdo' as const, label: 'Esquerdo' },
+                          { v: 'direito' as const, label: 'Direito' },
+                          { v: 'ambos' as const, label: 'Ambos' },
                         ].map(({ v, label }) => (
                           <button
                             key={v}
                             type="button"
                             className={`ob-chip ${lado === v ? 'ob-chip-ativo' : ''}`}
-                            onClick={() => setLado(v)}
+                            onClick={() => { ladoTocadoRef.current = true; setLado(v) }}
                           >
                             {label}
                           </button>
@@ -1229,9 +1258,9 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
                     <label className="modal-label">Lado</label>
                     <div className="modal-chips">
                       {[
-                        { v: 'esquerdo' as const, label: '👈 Esquerdo' },
-                        { v: 'direito' as const, label: 'Direito 👉' },
-                        { v: 'ambos' as const, label: '🔄 Ambos' },
+                        { v: 'esquerdo' as const, label: 'Esquerdo' },
+                        { v: 'direito' as const, label: 'Direito' },
+                        { v: 'ambos' as const, label: 'Ambos' },
                       ].map(({ v, label }) => (
                         <button
                           key={v}

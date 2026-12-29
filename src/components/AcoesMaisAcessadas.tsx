@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { motion } from 'framer-motion'
-import { Sparkles, ChevronRight } from 'lucide-react'
+import Icone from './Icone'
 import { obterMaisAcessadas, dispararAberturaAcao, TODAS_ACOES, type InfoAcao } from '../utils/frequenciaAcoes'
 
 interface AcoesMaisAcessadasProps {
@@ -39,7 +39,7 @@ export default function AcoesMaisAcessadas({ onAbrirTodas }: AcoesMaisAcessadasP
     <div className="napper-mais-acessadas-wrap">
       <div className="mais-acessadas-head">
         <div className="mais-acessadas-head-left">
-          <Sparkles size={15} className="mais-acessadas-sparkle" />
+          <span className="mais-acessadas-sparkle"><Icone nome="lightbulb" tamanho={18} /></span>
           <span className="mais-acessadas-label">
             {maisAcessadas.totalUsos >= 2 ? 'Mais Acessadas' : 'Atalhos Recomendados'}
           </span>
@@ -50,13 +50,13 @@ export default function AcoesMaisAcessadas({ onAbrirTodas }: AcoesMaisAcessadasP
           onClick={onAbrirTodas}
         >
           <span>Todas as Ações</span>
-          <ChevronRight size={14} />
+          <Icone nome="caret-down" tamanho={16} />
         </button>
       </div>
 
       {maisAcessadas.totalUsos < 2 && (
         <p className="mais-acessadas-dica">
-          💡 Use o botão <strong>(+)</strong> abaixo para registrar. Suas opções mais frequentes aparecerão aqui automaticamente!
+          Use o botão <strong>Registrar (+)</strong> abaixo. Suas opções mais frequentes aparecerão aqui automaticamente.
         </p>
       )}
 
@@ -75,7 +75,7 @@ export default function AcoesMaisAcessadas({ onAbrirTodas }: AcoesMaisAcessadasP
             whileTap={{ scale: 0.95 }}
             onClick={() => dispararAberturaAcao(item.id)}
           >
-            <span className="mais-acessadas-emoji">{item.icone}</span>
+            <span className="mais-acessadas-emoji"><Icone nome={item.icone} tamanho={26} /></span>
             <span className="mais-acessadas-title" style={{ color: item.corTexto }}>
               {item.titulo}
             </span>

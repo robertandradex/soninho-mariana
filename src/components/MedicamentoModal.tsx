@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import { motion } from 'framer-motion'
-import { X, Pill, Check, Save, Bell, Sparkles } from 'lucide-react'
+import { Save, Bell } from 'lucide-react'
+import Icone from './Icone'
 import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
-import { salvarMedicamento, type ViaMedicamento, type RegistroMedicamento } from '../lib/saudeService'
+import { salvarMedicamento, buscarMedicamentos, type ViaMedicamento, type RegistroMedicamento } from '../lib/saudeService'
 import { toDatetimeLocal, parseDatetimeLocal } from './RegistroModal'
 
 interface MedicamentoModalProps {
@@ -13,21 +14,21 @@ interface MedicamentoModalProps {
 }
 
 const MEDICAMENTOS_COMUNS = [
-  { nome: 'Vitamina D', dosagemPadrao: '4 gotas', via: 'oral' as const, motivo: 'Rotina diária', emoji: '💊' },
-  { nome: 'Paracetamol Gotas', dosagemPadrao: '4 gotas', via: 'oral' as const, motivo: 'Febre', emoji: '🌡️' },
-  { nome: 'Dipirona Gotas', dosagemPadrao: '4 gotas', via: 'oral' as const, motivo: 'Febre', emoji: '🌡️' },
-  { nome: 'Simeticona (Luftal)', dosagemPadrao: '5 gotas', via: 'oral' as const, motivo: 'Cólica', emoji: '💨' },
-  { nome: 'Soro Fisiológico 0.9%', dosagemPadrao: '1 jato cada narina', via: 'nasal' as const, motivo: 'Descongestionar nariz', emoji: '💧' },
-  { nome: 'Antibiótico', dosagemPadrao: '2.5 ml', via: 'oral' as const, motivo: 'Infecção / Receita', emoji: '🦠' },
+  { nome: 'Vitamina D', dosagemPadrao: '4 gotas', via: 'oral' as const, motivo: 'Rotina diária' },
+  { nome: 'Paracetamol Gotas', dosagemPadrao: '4 gotas', via: 'oral' as const, motivo: 'Febre' },
+  { nome: 'Dipirona Gotas', dosagemPadrao: '4 gotas', via: 'oral' as const, motivo: 'Febre' },
+  { nome: 'Simeticona (Luftal)', dosagemPadrao: '5 gotas', via: 'oral' as const, motivo: 'Cólica' },
+  { nome: 'Soro Fisiológico 0.9%', dosagemPadrao: '1 jato cada narina', via: 'nasal' as const, motivo: 'Descongestionar nariz' },
+  { nome: 'Antibiótico', dosagemPadrao: '2.5 ml', via: 'oral' as const, motivo: 'Infecção / Receita' },
 ]
 
 const DOSES_RAPIDAS = ['2 gotas', '4 gotas', '6 gotas', '1 ml', '2.5 ml', '5 ml', '1 jato']
 
-const VIAS: { id: ViaMedicamento; label: string; icone: string }[] = [
-  { id: 'oral', label: 'Oral', icone: '👄' },
-  { id: 'nasal', label: 'Nasal', icone: '👃' },
-  { id: 'topica', label: 'Tópica (Pele)', icone: '🧴' },
-  { id: 'inalatoria', label: 'Inalatória', icone: '💨' },
+const VIAS: { id: ViaMedicamento; label: string }[] = [
+  { id: 'oral', label: 'Oral' },
+  { id: 'nasal', label: 'Nasal' },
+  { id: 'topica', label: 'Tópica (Pele)' },
+  { id: 'inalatoria', label: 'Inalatória' },
 ]
 
 const MOTIVOS_RAPIDOS = [
@@ -83,6 +84,68 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
 
   const [salvando, setSalvando] = useState(false)
   const [sucesso, setSucesso] = useState(false)
+  const [erroSalvar, setErroSalvar] = useState('')
+  // Última dose do medicamento selecionado (antes de confirmar, para não repetir)
+  const [ultimaDose, setUltimaDose] = useState<
+    | { estado: 'carregando' }
+    | { estado: 'ok'; dose: RegistroMedicamento | null }
+    | { estado: 'erro' }
+  >({ estado: 'carregando' })
+
+  const bebeAtivoId = bebeAtivo?.id
+  const nomeBusca = nome.trim()
+  const edicaoId = medicamentoEdicao?.id
+
+  useEffect(() => {
+    if (!bebeAtivoId || !nomeBusca) {
+      setUltimaDose({ estado: 'ok', dose: null })
+      return
+    }
+    let ativo = true
+    setUltimaDose({ estado: 'carregando' })
+    // Pequena espera para não buscar a cada tecla digitada no nome
+    const timer = setTimeout(() => {
+      buscarMedicamentos(bebeAtivoId)
+        .then((lista) => {
+          if (!ativo) return
+          const alvo = nomeBusca.toLowerCase()
+          const dose =
+            lista.find(
+              (m) => m.nome.trim().toLowerCase() === alvo && m.id !== edicaoId
+            ) ?? null
+          setUltimaDose({ estado: 'ok', dose })
+        })
+        .catch(() => {
+          if (ativo) setUltimaDose({ estado: 'erro' })
+        })
+    }, 450)
+    return () => {
+      ativo = false
+      clearTimeout(timer)
+    }
+  }, [bebeAtivoId, nomeBusca, edicaoId])
+
+  const textoUltimaDose = (): string => {
+    if (ultimaDose.estado === 'carregando') return 'Buscando a última dose…'
+    if (ultimaDose.estado === 'erro')
+      return 'Não foi possível buscar a última dose agora. Confira antes de repetir uma dose.'
+    if (!ultimaDose.dose) return 'Sem dose registrada deste remédio'
+    const d = ultimaDose.dose
+    const quando = new Date(d.horario)
+    const hora = quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
+    const diffMin = Math.floor((Date.now() - quando.getTime()) / 60_000)
+    const ha =
+      diffMin < 1
+        ? 'agora há pouco'
+        : diffMin < 60
+          ? `há ${diffMin} min`
+          : `há ${Math.floor(diffMin / 60)}h${diffMin % 60 ? ` ${diffMin % 60}m` : ''}`
+    const dia =
+      quando.toDateString() === new Date().toDateString()
+        ? ''
+        : ` em ${quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })}`
+    return `Última dose: ${d.nome} ${d.dosagem} às ${hora}${dia} · ${ha}`
+  }
 
   const aplicarPredefinicao = (m: (typeof MEDICAMENTOS_COMUNS)[0]) => {
     setNome(m.nome)
@@ -111,9 +174,10 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
 
   const handleSalvar = async () => {
     if (!bebeAtivo || !nome.trim()) {
-      alert('Informe o nome do medicamento.')
+      setErroSalvar('Informe o nome do medicamento para salvar.')
       return
     }
+    setErroSalvar('')
     setSalvando(true)
 
     try {
@@ -140,7 +204,9 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
       }, 600)
     } catch (err) {
       console.error('Erro ao salvar medicamento:', err)
-      alert('Não foi possível registrar o medicamento.')
+      setErroSalvar(
+        'Não foi possível sincronizar o medicamento. Ele pode ter ficado salvo só neste aparelho — confira o histórico antes de tentar de novo, para não registrar a dose duas vezes.'
+      )
     } finally {
       setSalvando(false)
     }
@@ -172,14 +238,14 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
                 width: 36,
                 height: 36,
                 borderRadius: '50%',
-                backgroundColor: 'rgba(52, 211, 153, 0.15)',
+                backgroundColor: 'var(--rm-superficie-2)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                border: '1px solid rgba(52, 211, 153, 0.35)',
+                border: '1px solid var(--rm-borda)',
               }}
             >
-              <Pill size={20} className="text-emerald-400" />
+              <span style={{ color: 'var(--rm-ambar)', display: 'flex' }}><Icone nome="pill" tamanho={22} /></span>
             </div>
             <div>
               <h3 className="napper-drawer-title">Registrar Medicamento</h3>
@@ -189,7 +255,7 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
             </div>
           </div>
           <button className="napper-drawer-close" onClick={onFechar} aria-label="Fechar">
-            <X size={20} />
+            <Icone nome="x" tamanho={22} />
           </button>
         </div>
 
@@ -197,7 +263,7 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
           <div className="napper-drawer-body">
             <div className="modal-sucesso">
               <div className="modal-sucesso-icone">
-                <Check size={32} />
+                <Icone nome="check" tamanho={36} />
               </div>
               <p>Medicamento registrado e sincronizado!</p>
             </div>
@@ -219,7 +285,6 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
                       onClick={() => aplicarPredefinicao(m)}
                       style={{ whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: '0.3rem' }}
                     >
-                      <span>{m.emoji}</span>
                       <span>{m.nome}</span>
                     </button>
                   )
@@ -249,6 +314,17 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
                   value={dosagem}
                   onChange={(e) => setDosagem(e.target.value)}
                 />
+              </div>
+            </div>
+
+            {/* Última dose deste remédio, antes de confirmar */}
+            <div className="rm-ultima-dose" role="status">
+              <Icone nome="clock" tamanho={22} />
+              <div>
+                {textoUltimaDose()}
+                {ultimaDose.estado === 'ok' && ultimaDose.dose && (
+                  <small>Confira o intervalo antes de dar outra dose.</small>
+                )}
               </div>
             </div>
 
@@ -293,7 +369,6 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
                       gap: '0.2rem',
                     }}
                   >
-                    <span style={{ fontSize: '1.1rem' }}>{v.icone}</span>
                     <span style={{ fontSize: '0.7rem' }}>{v.label}</span>
                   </button>
                 ))}
@@ -432,7 +507,7 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
                   gap: '0.4rem',
                 }}
               >
-                <Sparkles size={14} className="text-emerald-400" style={{ flexShrink: 0 }} />
+                <span style={{ color: 'var(--rm-ambar)', display: 'flex', flexShrink: 0 }}><Icone nome="cloud-check" tamanho={18} /></span>
                 <span style={{ fontSize: '0.72rem', color: 'rgba(255,255,255,0.85)' }}>
                   Se houver um lembrete pendente para este remédio hoje, ele será marcado como feito na hora para ambos os responsáveis!
                 </span>
@@ -440,6 +515,16 @@ export default function MedicamentoModal({ onFechar, onSalvo, medicamentoEdicao 
             </div>
 
             </div>
+
+            {erroSalvar && (
+              <div className="rm-erro-inline" role="alert" style={{ margin: '0 1.25rem 0.75rem' }}>
+                <p>{erroSalvar}</p>
+                <button type="button" className="rm-btn-tentar" onClick={handleSalvar} disabled={salvando}>
+                  <Icone nome="arrow-counter-clockwise" tamanho={20} />
+                  Tentar de novo
+                </button>
+              </div>
+            )}
 
             {/* Rodapé fixo: Botão Salvar SEMPRE visível no celular */}
             <div className="napper-drawer-footer">

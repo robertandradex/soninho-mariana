@@ -55,7 +55,7 @@ function formatarMinutosEmHoras(totalMin: number): string {
 }
 
 function formatHora(iso: string) {
-  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  return new Date(iso).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
 }
 
 
@@ -599,10 +599,10 @@ export default function HistoricoPage() {
           id: t.id,
           categoria: 'temperatura',
           horario: t.horario,
-          titulo: `Temperatura • ${t.temperatura.toFixed(1)}°C`,
+          titulo: `Temperatura • ${t.temperatura.toFixed(1).replace('.', ',')}°C`,
           subtitulo: t.observacao || status.descricao,
           horarioFormatado: `${new Date(t.horario).toLocaleDateString('pt-BR')} às ${formatHora(t.horario)}`,
-          duracaoStr: `${t.temperatura.toFixed(1)}°C`,
+          duracaoStr: `${t.temperatura.toFixed(1).replace('.', ',')}°C`,
           tags,
           observacao: t.observacao,
           icone: '🌡️',

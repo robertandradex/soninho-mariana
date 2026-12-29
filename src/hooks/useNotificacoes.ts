@@ -149,7 +149,7 @@ export function useNotificacoes(): UseNotificacoesResult {
       if (ms30 > 0 && ms30 < 24 * 3600_000) {
         const t = setTimeout(() => mostrarNotificacao(
           `${emoji} ${ev.titulo} em ${cfg.compromissoMinAntes} min`,
-          `Prepare-se para o compromisso das ${new Date(ev.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}.`,
+          `Prepare-se para o compromisso das ${new Date(ev.data_hora).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })}.`,
           `${tag}-pre`
         ), ms30)
         timersRef.current.push(t)

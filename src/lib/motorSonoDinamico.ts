@@ -513,11 +513,11 @@ export function calcularPrevisaoDinamica(params: {
   }
 
   const tempoAcordadaFormatado = formatarTempo(minutosAcordada)
-  const horaAcordouStr = horarioAcordou.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  const horaAcordouStr = horarioAcordou.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
 
   // 2. Próximo sono alvo baseado na Janela de Vigília
   const proximoSonoAlvo = new Date(horarioAcordou.getTime() + janela.ideal * 60_000)
-  const proximoSonoHoraStr = proximoSonoAlvo.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+  const proximoSonoHoraStr = proximoSonoAlvo.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
   const minutosAteProximoSono = Math.round((proximoSonoAlvo.getTime() - agora.getTime()) / 60_000)
 
   let tempoAteProximoSonoStr = ''
@@ -606,7 +606,7 @@ export function calcularPrevisaoDinamica(params: {
     if (horaPrevistaAcordar.getTime() < agora.getTime()) {
       horaPrevistaAcordar = new Date(agora.getTime() + 10 * 60_000)
     }
-    valorChip = `~${horaPrevistaAcordar.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+    valorChip = `~${horaPrevistaAcordar.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })}`
   } else if (minutosAcordada >= janela.ideal) {
     labelChip = 'Hora de Ninar'
     iconeChip = '✨'
@@ -659,8 +659,8 @@ export function calcularPrevisaoDinamica(params: {
 
     const fimSono = new Date(cursorTempo.getTime() + duracaoSonoMin * 60_000)
 
-    const strIni = cursorTempo.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
-    const strFim = fimSono.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })
+    const strIni = cursorTempo.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
+    const strFim = fimSono.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', hour12: false })
 
     const tipoCiclo: 'soneca' | 'noite' = ehCicloNoite ? 'noite' : 'soneca'
     const nomeAmigavel = obterNomeCiclo(cursorTempo, tipoCiclo)
