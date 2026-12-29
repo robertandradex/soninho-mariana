@@ -233,3 +233,46 @@
 button { touch-action: manipulation; }
 .btn-primary:active, .btn-salvar-destaque:active, .auth-btn-primary:active,
 .sleep-button:active, .bottom-nav-fab:active { transform: scale(0.98); }
+
+/* ---------- 2.1.1: tempos em destaque + confirmação legível (29/12) ---------- */
+/* Mamou há / Fralda há em número grande dentro do cartão de estado,
+   separados por um fio. Sem seção nova, sem histórico na Home. */
+.rm-tempos {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 0.65rem;
+  margin-top: 1rem; padding-top: 1rem;
+  border-top: 1px solid var(--rm-borda);
+}
+.rm-tempo-rotulo {
+  display: flex; align-items: center; gap: 0.45rem;
+  color: var(--rm-secundario); font-size: 0.9rem; font-weight: 700;
+}
+.rm-tempo-rotulo svg { color: var(--rm-ambar); }
+.rm-tempo-valor {
+  font-size: 2.1rem; font-weight: 800; letter-spacing: -0.02em;
+  line-height: 1.1; margin: 0.2rem 0; color: var(--rm-texto);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.rm-tempo-sub { color: var(--rm-secundario); font-size: 0.85rem; font-weight: 600; }
+@media (max-width: 380px) {
+  .rm-tempo-valor { font-size: 1.75rem; }
+}
+/* Botões rápidos só com rótulo: o tempo mora no cartão de estado */
+.rm-acao-rapida-coluna { min-height: 84px; }
+
+/* Confirmação de salvo: verde escuro das cores de hoje, texto claro,
+   contraste forte sem card branco ofuscando de madrugada.
+   (Antes: fundo quase branco com texto branco, ilegível.) */
+.sleep-button-toast, .rm-toast {
+  background: #10281c;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+  color: #dcfce7;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+}
+.sleep-button-toast svg, .rm-toast svg { color: var(--rm-ok); flex: none; }
+.rm-toast-desfazer {
+  background: rgba(74, 222, 128, 0.16);
+  color: #dcfce7;
+  border: 1px solid rgba(74, 222, 128, 0.45);
+}
+/* Mesmo defeito no botão de tentar de novo: fundo claro pedia texto escuro */
+.rm-btn-tentar { background: var(--rm-texto); color: #15132b; }
