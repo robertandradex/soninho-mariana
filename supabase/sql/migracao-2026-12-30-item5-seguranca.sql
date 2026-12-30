@@ -17,7 +17,12 @@
 --     bebê sabendo o bebe_id (que vazava no caminho do documento),
 --     sem precisar de convite.
 --  4. Convite: código de 8 hex (32 bits), RPC executável por `anon`,
---     resgate não atômico e função legada `resgatar_convite` exposta.
+--     resgate não atômico, função legada `resgatar_convite` exposta e —
+--     pior — policy "usuario le convite por codigo" (auth.uid() IS NOT
+--     NULL) deixava QUALQUER conta ler todos os convites, com código e
+--     bebe_id. Conferido em produção em 30/12/2026 (bucket public=true,
+--     allowed_mime_types=null, policies amplas do Storage, insert de
+--     bebes com check=true para public, 4 documentos no bucket).
 -- =====================================================================
 
 begin;
@@ -297,7 +302,7 @@ alter table public.convites
 -- Resgate atômico: o UPDATE ... WHERE not usado é a trava contra uso
 -- duplo simultâneo. Quem já está vinculado não consome o convite.
 create or replace function public.usar_convite(p_codigo text)
-returns jsonb
+returns json
 language plpgsql
 security definer
 set search_path = public
@@ -307,7 +312,7 @@ declare
   v_codigo text := upper(trim(coalesce(p_codigo, '')));
 begin
   if auth.uid() is null then
-    return jsonb_build_object('erro', 'Faça login para usar o convite.');
+    return jsonb_build_object('erro', 'Faça login para usar o convite.')::json;
   end if;
 
   select bebe_id into v_bebe_id
@@ -315,14 +320,14 @@ begin
   where upper(codigo) = v_codigo and not usado and expira_em > now();
 
   if v_bebe_id is null then
-    return jsonb_build_object('erro', 'Código inválido ou expirado. Peça um novo ao responsável.');
+    return jsonb_build_object('erro', 'Código inválido ou expirado. Peça um novo ao responsável.')::json;
   end if;
 
   if exists (
     select 1 from public.usuario_bebe
     where usuario_id = auth.uid() and bebe_id = v_bebe_id
   ) then
-    return jsonb_build_object('ok', true, 'bebe_id', v_bebe_id);
+    return jsonb_build_object('ok', true, 'bebe_id', v_bebe_id)::json;
   end if;
 
   update public.convites
@@ -331,14 +336,14 @@ begin
   returning bebe_id into v_bebe_id;
 
   if v_bebe_id is null then
-    return jsonb_build_object('erro', 'Código inválido ou expirado. Peça um novo ao responsável.');
+    return jsonb_build_object('erro', 'Código inválido ou expirado. Peça um novo ao responsável.')::json;
   end if;
 
   insert into public.usuario_bebe (usuario_id, bebe_id, papel)
   values (auth.uid(), v_bebe_id, 'outro')
   on conflict do nothing;
 
-  return jsonb_build_object('ok', true, 'bebe_id', v_bebe_id);
+  return jsonb_build_object('ok', true, 'bebe_id', v_bebe_id)::json;
 end;
 $$;
 
@@ -349,8 +354,11 @@ drop function if exists public.resgatar_convite(text);
 -- RPCs: anon não executa nada disso.
 revoke all on function public.usar_convite(text) from public, anon;
 grant execute on function public.usar_convite(text) to authenticated;
-revoke all on function public.tem_acesso_ao_bebe(uuid) from public, anon;
-grant execute on function public.tem_acesso_ao_bebe(uuid) to authenticated;
+-- tem_acesso_ao_bebe continua executável por anon de propósito: é usada
+-- nas policies de várias tabelas e para anon sempre retorna false
+-- (auth.uid() é null); revogar quebraria a leitura vazia do anon.
+revoke all on function public.obter_cuidadores_bebe(uuid) from public, anon;
+grant execute on function public.obter_cuidadores_bebe(uuid) to authenticated;
 revoke all on function public.bebe_ainda_sem_responsavel(uuid) from public, anon;
 grant execute on function public.bebe_ainda_sem_responsavel(uuid) to authenticated;
 revoke all on function public.pode_acessar_documento(text) from public, anon;
