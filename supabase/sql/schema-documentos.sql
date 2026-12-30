@@ -78,44 +78,23 @@ create policy "usuario deleta documentos do bebe"
 alter publication supabase_realtime add table public.documentos;
 
 -- ============================================================
--- STORAGE BUCKET: documentos
+-- STORAGE BUCKET: documentos (PRIVADO desde a migração de 30/12/2026)
 -- ============================================================
--- Cria o bucket público caso não exista (permite visualização direta de imagens/PDFs autenticados)
+-- NÃO volte este bucket para público: exame/receita de bebê não é arquivo
+-- público, e o caminho `<bebe_id>/<arquivo>` expõe o bebe_id. O app exibe
+-- por URL assinada de 1h (documentosService.obterUrlDocumento).
+-- A definição completa e atual das policies está em
+-- migracao-2026-12-30-item5-seguranca.sql — rode aquela, não recrie
+-- policies amplas ("qualquer autenticado") aqui.
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 values (
   'documentos',
   'documentos',
-  true,
+  false,
   20971520, -- 20MB
-  null      -- Permite qualquer documento e imagem (PDF, JPG, PNG, HEIC, etc)
+  array['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic']
 )
 on conflict (id) do update set
-  public = true,
+  public = false,
   file_size_limit = 20971520,
-  allowed_mime_types = null;
-
--- Políticas de acesso ao Storage Bucket 'documentos'
-drop policy if exists "Autenticados podem fazer upload de documentos" on storage.objects;
-drop policy if exists "Autenticados podem ler documentos" on storage.objects;
-drop policy if exists "Autenticados podem deletar documentos" on storage.objects;
-drop policy if exists "Autenticados podem atualizar documentos" on storage.objects;
-
-create policy "Autenticados podem fazer upload de documentos"
-  on storage.objects for insert
-  to authenticated
-  with check (bucket_id = 'documentos');
-
-create policy "Autenticados podem ler documentos"
-  on storage.objects for select
-  to authenticated
-  using (bucket_id = 'documentos');
-
-create policy "Autenticados podem deletar documentos"
-  on storage.objects for delete
-  to authenticated
-  using (bucket_id = 'documentos');
-
-create policy "Autenticados podem atualizar documentos"
-  on storage.objects for update
-  to authenticated
-  using (bucket_id = 'documentos');
+  allowed_mime_types = array['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'image/heic'];

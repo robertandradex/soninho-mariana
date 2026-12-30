@@ -18,6 +18,7 @@ import {
   buscarDocumentos,
   deletarDocumento,
   baixarArquivoDocumento,
+  obterUrlsDocumentos,
   CATEGORIAS_CONFIG,
   formatarTamanhoBytes,
 } from '../lib/documentosService'
@@ -49,6 +50,7 @@ export default function DocumentosTab() {
   }
 
   const [documentoVisualizando, setDocumentoVisualizando] = useState<DocumentoBebe | null>(null)
+  const [urlsMiniatura, setUrlsMiniatura] = useState<Record<string, string>>({})
   const [idDeletando, setIdDeletando] = useState<string | null>(null)
   const [idBaixando, setIdBaixando] = useState<string | null>(null)
 
@@ -58,6 +60,8 @@ export default function DocumentosTab() {
     try {
       const docs = await buscarDocumentos(bebeAtivo.id)
       setDocumentos(docs)
+      // Miniaturas via URL assinada (bucket privado), em lote.
+      obterUrlsDocumentos(docs).then(setUrlsMiniatura).catch(() => {})
     } catch (err) {
       console.error('Erro ao carregar documentos:', err)
     } finally {
@@ -227,7 +231,7 @@ export default function DocumentosTab() {
         <div className="doc-cards-list">
           {documentosFiltrados.map((doc) => {
             const cat = CATEGORIAS_CONFIG[doc.categoria] || CATEGORIAS_CONFIG.outro
-            const urlSegura = urlDocumentoSegura(doc.arquivo_url)
+            const urlSegura = urlsMiniatura[doc.id] ?? urlDocumentoSegura(doc.arquivo_url)
             const isPdf =
               doc.arquivo_tipo?.includes('pdf') ||
               doc.arquivo_nome.toLowerCase().endsWith('.pdf') ||

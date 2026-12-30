@@ -134,11 +134,19 @@ export async function uploadArquivoDocumento(
     )
   }
 
-  // Gera URL pública do arquivo
-  const { data } = supabase.storage.from(BUCKET_DOCUMENTOS).getPublicUrl(path)
+  // URL assinada de curta duração (bucket privado). O que fica gravado como
+  // referência permanente é o `path`; a URL é regerada a cada visualização.
+  // Fallback para a URL pública só durante a transição, enquanto a migração
+  // que torna o bucket privado ainda não foi aplicada em produção.
+  const { data: assinada } = await supabase.storage
+    .from(BUCKET_DOCUMENTOS)
+    .createSignedUrl(path, 3600)
+  const url =
+    urlDocumentoSegura(assinada?.signedUrl) ??
+    supabase.storage.from(BUCKET_DOCUMENTOS).getPublicUrl(path).data.publicUrl
 
   return {
-    url: data.publicUrl,
+    url,
     path,
     contentType: validacao.mimeCanonico,
   }
@@ -168,21 +176,74 @@ export async function salvarRegistroDocumento(
 }
 
 /**
- * Extrai o caminho do arquivo dentro do bucket a partir de uma URL pública do Supabase Storage
+ * Extrai o caminho do arquivo dentro do bucket a partir de uma URL do
+ * Supabase Storage (pública antiga, assinada ou autenticada).
  */
-function extrairPathDoStorage(url: string): string | null {
-  if (!urlDocumentoSegura(url)) return null
+export function extrairPathDoStorage(url: string | null | undefined): string | null {
+  if (!url || !urlDocumentoSegura(url)) return null
   try {
     const parsed = new URL(url)
-    const marker = `/storage/v1/object/public/${BUCKET_DOCUMENTOS}/`
-    const idx = parsed.pathname.indexOf(marker)
-    if (idx !== -1) {
-      return decodeURIComponent(parsed.pathname.slice(idx + marker.length))
+    for (const tipo of ['public', 'sign', 'authenticated']) {
+      const marker = `/storage/v1/object/${tipo}/${BUCKET_DOCUMENTOS}/`
+      const idx = parsed.pathname.indexOf(marker)
+      if (idx !== -1) {
+        return decodeURIComponent(parsed.pathname.slice(idx + marker.length))
+      }
     }
   } catch {
     // URL inválida
   }
   return null
+}
+
+type DocComArquivo = Pick<DocumentoBebe, 'arquivo_url' | 'arquivo_path'>
+
+/**
+ * URL de visualização do documento: assinada (1h) a partir do path, gerada
+ * com a sessão de quem está vinculado ao bebê. Sem path ou se assinar
+ * falhar, cai para a URL gravada — que só abre enquanto o bucket ainda
+ * estiver público (transição da migração de 30/12/2026).
+ */
+export async function obterUrlDocumento(doc: DocComArquivo): Promise<string | null> {
+  const path = doc.arquivo_path || extrairPathDoStorage(doc.arquivo_url)
+  if (path) {
+    const { data, error } = await supabase.storage
+      .from(BUCKET_DOCUMENTOS)
+      .createSignedUrl(path, 3600)
+    const assinada = !error ? urlDocumentoSegura(data?.signedUrl) : null
+    if (assinada) return assinada
+  }
+  return urlDocumentoSegura(doc.arquivo_url)
+}
+
+/** Versão em lote para as miniaturas da lista de documentos. */
+export async function obterUrlsDocumentos(
+  docs: (DocComArquivo & { id: string })[]
+): Promise<Record<string, string>> {
+  const urls: Record<string, string> = {}
+  const comPath = docs
+    .map((doc) => ({ doc, path: doc.arquivo_path || extrairPathDoStorage(doc.arquivo_url) }))
+    .filter((x): x is { doc: DocComArquivo & { id: string }; path: string } => !!x.path)
+
+  if (comPath.length > 0) {
+    const { data, error } = await supabase.storage
+      .from(BUCKET_DOCUMENTOS)
+      .createSignedUrls(comPath.map((x) => x.path), 3600)
+    if (!error && data) {
+      data.forEach((item, i) => {
+        const assinada = urlDocumentoSegura(item.signedUrl)
+        if (assinada) urls[comPath[i].doc.id] = assinada
+      })
+    }
+  }
+
+  for (const doc of docs) {
+    if (!urls[doc.id]) {
+      const gravada = urlDocumentoSegura(doc.arquivo_url)
+      if (gravada) urls[doc.id] = gravada
+    }
+  }
+  return urls
 }
 
 function garantirExtensaoArquivo(nome: string, mimeType?: string | null): string {
@@ -225,8 +286,8 @@ export async function baixarArquivoDocumento(
     }
   }
 
-  // 2. Fallback via fetch direto na URL (só https no host do Supabase)
-  const urlSegura = urlDocumentoSegura(doc.arquivo_url)
+  // 2. Fallback via fetch direto na URL assinada (só https no host do Supabase)
+  const urlSegura = await obterUrlDocumento(doc)
   if (!blob && urlSegura) {
     try {
       const response = await fetch(urlSegura)

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Download, ExternalLink, Share2, FileText, Calendar, Stethoscope } from 'lucide-react'
@@ -7,6 +7,7 @@ import {
   CATEGORIAS_CONFIG,
   formatarTamanhoBytes,
   baixarArquivoDocumento,
+  obterUrlDocumento,
 } from '../lib/documentosService'
 import { urlDocumentoSegura } from '../utils/validacao'
 
@@ -21,13 +22,27 @@ export default function DocumentoViewerModal({
 }: DocumentoViewerModalProps) {
   const [carregandoMidia, setCarregandoMidia] = useState(true)
   const [baixando, setBaixando] = useState(false)
+  const [urlResolvida, setUrlResolvida] = useState<string | null>(null)
+  const [resolvendoUrl, setResolvendoUrl] = useState(false)
+
+  // Bucket privado: a URL de visualização é assinada na hora (1h), a partir
+  // do path. Só https no host do próprio Supabase vira href/src/iframe/share.
+  useEffect(() => {
+    let ativo = true
+    setUrlResolvida(null)
+    if (!documento) return
+    setResolvendoUrl(true)
+    setCarregandoMidia(true)
+    obterUrlDocumento(documento)
+      .then((url) => { if (ativo) setUrlResolvida(url) })
+      .catch(() => { if (ativo) setUrlResolvida(urlDocumentoSegura(documento.arquivo_url)) })
+      .finally(() => { if (ativo) setResolvendoUrl(false) })
+    return () => { ativo = false }
+  }, [documento?.id, documento?.arquivo_path, documento?.arquivo_url])
 
   if (!documento) return null
 
-  // Só https no host do próprio Supabase pode virar href/src/iframe/share.
-  // URL plantada (javascript:, data:, host de terceiros) não abre: o viewer
-  // mostra o bloqueio em vez de renderizar o link.
-  const urlSegura = urlDocumentoSegura(documento.arquivo_url)
+  const urlSegura = urlResolvida
 
   const isPdf =
     documento.arquivo_tipo?.includes('pdf') ||
@@ -167,11 +182,20 @@ export default function DocumentoViewerModal({
           <div className="doc-viewer-body">
             {!urlSegura && (
               <div className="doc-media-loading">
-                <FileText size={36} color="#f87171" />
-                <span>
-                  Link do documento fora do armazenamento esperado. Por
-                  segurança, ele não será aberto aqui.
-                </span>
+                {resolvendoUrl ? (
+                  <>
+                    <div className="auth-spinner" />
+                    <span>Preparando documento...</span>
+                  </>
+                ) : (
+                  <>
+                    <FileText size={36} color="#f87171" />
+                    <span>
+                      Link do documento fora do armazenamento esperado. Por
+                      segurança, ele não será aberto aqui.
+                    </span>
+                  </>
+                )}
               </div>
             )}
 

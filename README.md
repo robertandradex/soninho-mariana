@@ -15,6 +15,17 @@
 
 ---
 
+## Versão 2.1.3 — documentos por URL assinada (item 5, 30/12/2026)
+
+Preparação para fechar o bucket `documentos` em produção: visualização,
+miniatura, download e compartilhamento passam a usar URL assinada de 1h
+gerada a partir do `arquivo_path` (o caminho é a referência permanente;
+`arquivo_url` antiga só serve de fallback durante a transição). A trava
+definitiva é a migração `supabase/sql/migracao-2026-12-30-item5-seguranca.sql`
+(bucket privado, policies do Storage por vínculo com o bebê, fim do
+auto-vínculo em `usuario_bebe`, convite atômico de 12 caracteres só para
+autenticado). Ordem: publicar esta versão primeiro, rodar a migração depois.
+
 ## Versão 2.1.2 — validações no cliente (item 5, 29/12/2026)
 
 Ganhos seguros só no cliente, sem mexer no banco: volume, duração, peso,
