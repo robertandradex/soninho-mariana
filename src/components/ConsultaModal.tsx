@@ -507,7 +507,7 @@ export default function ConsultaModal({ onFechar, onSalvo, consultaEdicao }: Con
                   {previewUrl ? (
                     <img
                       src={previewUrl}
-                      alt="Preview"
+                      alt="Prévia da imagem do documento da consulta"
                       style={{ width: 38, height: 38, borderRadius: 8, objectFit: 'cover' }}
                     />
                   ) : (

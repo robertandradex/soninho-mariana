@@ -304,7 +304,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
               <div className="doc-file-preview-card">
                 {previewUrl ? (
                   <div className="doc-preview-img-box">
-                    <img src={previewUrl} alt="Prévia" className="doc-preview-img" />
+                    <img src={previewUrl} alt="Prévia do documento selecionado" className="doc-preview-img" />
                   </div>
                 ) : (
                   <div className="doc-preview-pdf-box">

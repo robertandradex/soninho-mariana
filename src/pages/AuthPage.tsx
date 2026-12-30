@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { Moon, Star, Mail, Lock, User, Eye, EyeOff, ArrowRight } from 'lucide-react'
@@ -11,6 +12,7 @@ export default function AuthPage() {
   const [senha, setSenha] = useState('')
   const [nome, setNome] = useState('')
   const [mostrarSenha, setMostrarSenha] = useState(false)
+  const [aceitouTermos, setAceitouTermos] = useState(false)
   const [loading, setLoading] = useState(false)
   const [erro, setErro] = useState('')
   const [sucesso, setSucesso] = useState('')
@@ -96,7 +98,8 @@ export default function AuthPage() {
                 exit={{ opacity: 0, height: 0 }}
                 className="auth-field"
               >
-                <User size={18} className="auth-field-icon" />
+                <User size={18} className="auth-field-icon" aria-hidden="true" />
+                <label className="sr-only" htmlFor="input-nome">Seu nome</label>
                 <input
                   id="input-nome"
                   type="text"
@@ -112,7 +115,8 @@ export default function AuthPage() {
           </AnimatePresence>
 
           <div className="auth-field">
-            <Mail size={18} className="auth-field-icon" />
+            <Mail size={18} className="auth-field-icon" aria-hidden="true" />
+            <label className="sr-only" htmlFor="input-email">Seu e-mail</label>
             <input
               id="input-email"
               type="email"
@@ -126,7 +130,8 @@ export default function AuthPage() {
           </div>
 
           <div className="auth-field">
-            <Lock size={18} className="auth-field-icon" />
+            <Lock size={18} className="auth-field-icon" aria-hidden="true" />
+            <label className="sr-only" htmlFor="input-senha">Senha</label>
             <input
               id="input-senha"
               type={mostrarSenha ? 'text' : 'password'}
@@ -141,11 +146,30 @@ export default function AuthPage() {
               type="button"
               onClick={() => setMostrarSenha(!mostrarSenha)}
               className="auth-toggle-senha"
-              aria-label="Mostrar/ocultar senha"
+              aria-label={mostrarSenha ? 'Ocultar senha' : 'Mostrar senha'}
+              aria-pressed={mostrarSenha}
             >
               {mostrarSenha ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>
           </div>
+
+          {modo === 'cadastro' && (
+            <label className="auth-consentimento">
+              <input
+                id="input-aceite-termos"
+                type="checkbox"
+                checked={aceitouTermos}
+                onChange={(e) => setAceitouTermos(e.target.checked)}
+                required
+              />
+              <span>
+                Li e concordo com os{' '}
+                <Link to="/termos">termos de uso</Link> e a{' '}
+                <Link to="/privacidade">política de privacidade</Link>. App privado de uso
+                familiar: pedimos só nome, e-mail e senha.
+              </span>
+            </label>
+          )}
 
           {erro && (
             <motion.p
@@ -171,7 +195,7 @@ export default function AuthPage() {
           <button
             id="btn-auth-submit"
             type="submit"
-            disabled={loading}
+            disabled={loading || (modo === 'cadastro' && !aceitouTermos)}
             className="auth-btn-primary"
           >
             {loading ? (
@@ -200,6 +224,12 @@ export default function AuthPage() {
             {modo === 'login' ? 'Criar conta' : 'Fazer login'}
           </button>
         </p>
+
+        <nav className="auth-legal" aria-label="Documentos do app">
+          <Link to="/privacidade">Privacidade</Link>
+          <span aria-hidden="true">·</span>
+          <Link to="/termos">Termos de uso</Link>
+        </nav>
       </motion.div>
     </div>
   )

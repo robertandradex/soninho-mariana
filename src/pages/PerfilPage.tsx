@@ -230,7 +230,8 @@ export default function PerfilPage() {
               </div>
               <button id="btn-editar-bebe" className="perfil-btn-edit"
                 onClick={() => editandoBebe ? setEditandoBebe(false) : abrirEditBebe()}
-                title="Editar dados cadastrais do bebê">
+                title="Editar dados cadastrais do bebê"
+                aria-label={editandoBebe ? 'Fechar edição do bebê' : 'Editar dados cadastrais do bebê'}>
                 {editandoBebe ? <X size={16}/> : <Pencil size={16}/>}
               </button>
             </div>
@@ -401,6 +402,7 @@ export default function PerfilPage() {
                   </button>
                 )}
                 <button id="btn-editar-usuario" className="perfil-btn-edit"
+                  aria-label={editandoUser ? 'Fechar edição do seu nome' : 'Editar seu nome'}
                   onClick={() => setEditandoUser(v => !v)}>
                   {editandoUser ? <X size={16}/> : <Pencil size={16}/>}
                 </button>
@@ -418,6 +420,7 @@ export default function PerfilPage() {
               </div>
               {!codigoConvite && (
                 <button id="btn-gerar-convite" className="perfil-btn-edit"
+                  aria-label="Gerar código de convite"
                   onClick={gerarConvite} disabled={gerandoConvite}>
                   {gerandoConvite
                     ? <span className="auth-spinner" style={{width:14,height:14}}/>
@@ -454,6 +457,8 @@ export default function PerfilPage() {
                 <span className="config-notif-titulo"> Soneca</span>
                 <button
                   id="btn-toggle-soneca"
+                  aria-label="Avisos de soneca"
+                  aria-pressed={config.notificacoes.sonecaAtivo}
                   className={`config-toggle ${config.notificacoes.sonecaAtivo ? 'config-toggle-on' : ''}`}
                   onClick={() => atualizarNotif({ sonecaAtivo: !config.notificacoes.sonecaAtivo })}
                 >
@@ -482,6 +487,8 @@ export default function PerfilPage() {
                 <span className="config-notif-titulo"> Compromissos</span>
                 <button
                   id="btn-toggle-compromisso"
+                  aria-label="Avisos de compromissos"
+                  aria-pressed={config.notificacoes.compromissoAtivo}
                   className={`config-toggle ${config.notificacoes.compromissoAtivo ? 'config-toggle-on' : ''}`}
                   onClick={() => atualizarNotif({ compromissoAtivo: !config.notificacoes.compromissoAtivo })}
                 >
@@ -510,6 +517,8 @@ export default function PerfilPage() {
                 <span className="config-notif-titulo"> Hora de dormir</span>
                 <button
                   id="btn-toggle-dormir"
+                  aria-label="Avisos de hora de dormir"
+                  aria-pressed={config.notificacoes.dormirAtivo}
                   className={`config-toggle ${config.notificacoes.dormirAtivo ? 'config-toggle-on' : ''}`}
                   onClick={() => atualizarNotif({ dormirAtivo: !config.notificacoes.dormirAtivo })}
                 >
@@ -530,6 +539,27 @@ export default function PerfilPage() {
                   </div>
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* ── Privacidade e termos ────────────────────────── */}
+          <div className="perfil-secao-wrap">
+            <div className="perfil-row" style={{ marginBottom: '0.5rem' }}>
+              <div className="perfil-row-icon"><FileText size={18}/></div>
+              <div className="perfil-row-info">
+                <p className="perfil-row-titulo">Privacidade e termos</p>
+                <p className="perfil-row-sub">Como os dados da família são tratados neste app privado</p>
+              </div>
+            </div>
+            <div className="perfil-export-secundarios">
+              <button id="btn-abrir-privacidade" className="perfil-btn-secundario"
+                onClick={() => navigate('/privacidade')}>
+                <span>Política de privacidade</span>
+              </button>
+              <button id="btn-abrir-termos" className="perfil-btn-secundario"
+                onClick={() => navigate('/termos')}>
+                <span>Termos de uso</span>
+              </button>
             </div>
           </div>
 

@@ -1,6 +1,6 @@
 import { Component, lazy, Suspense } from 'react'
 import type { ErrorInfo, ReactNode } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './contexts/AuthContext'
 import { BebeProvider, useBebe } from './contexts/BebeContext'
 import AuthPage from './pages/AuthPage'
@@ -13,11 +13,22 @@ const HistoricoPage = lazy(() => import('./pages/HistoricoPage'))
 const InsightsPage = lazy(() => import('./pages/InsightsPage'))
 const ExtrasPage = lazy(() => import('./pages/ExtrasPage'))
 const PerfilPage = lazy(() => import('./pages/PerfilPage'))
+const LegalPage = lazy(() => import('./pages/LegalPage'))
 
 // Guard interno que decide qual tela mostrar baseado no estado de auth e onboarding
 function AppRouter() {
+  const { pathname } = useLocation()
   const { session, loading } = useAuth()
   const { bebes, carregandoBebe, recarregarBebe } = useBebe()
+
+  // Privacidade e termos são públicos: acessíveis sem login, direto da tela de entrada
+  if (pathname === '/privacidade' || pathname === '/termos') {
+    return (
+      <Suspense fallback={<SplashScreen />}>
+        <LegalPage tipo={pathname === '/privacidade' ? 'privacidade' : 'termos'} />
+      </Suspense>
+    )
+  }
 
   // 1. Enquanto a autenticação estiver carregando a sessão inicial: Splash
   if (loading) {

@@ -260,6 +260,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                   >
                     <input
                       id="input-codigo-convite"
+                      aria-label="Código de convite"
                       type="text"
                       placeholder="CÓDIGO DE CONVITE"
                       value={codigoConvite}
@@ -292,6 +293,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                 <h2 className="ob-titulo">Como se chama a bebê?</h2>
                 <input
                   id="input-nome-bebe"
+                      aria-label="Nome da bebê"
                   type="text"
                   placeholder="Nome da bebê"
                   value={dados.nomeBebe}
@@ -300,7 +302,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                   autoFocus
                 />
                 <div className="ob-data-row">
-                  <label className="ob-label">Data de nascimento</label>
+                  <label className="ob-label" htmlFor="input-data-nascimento">Data de nascimento</label>
                   <input
                     id="input-data-nascimento"
                     type="date"
@@ -340,6 +342,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                 <h2 className="ob-titulo">E você, como se chama?</h2>
                 <input
                   id="input-nome-responsavel"
+                      aria-label="Seu nome"
                   type="text"
                   placeholder="Seu nome"
                   value={dados.nomeResponsavel}
@@ -429,7 +432,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
 
                 <div className="ob-dois-campos">
                   <div>
-                    <label className="ob-label">Peso (kg)</label>
+                    <label className="ob-label" htmlFor="input-peso">Peso (kg)</label>
                     <input
                       id="input-peso"
                       type="number"
@@ -441,7 +444,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                     />
                   </div>
                   <div>
-                    <label className="ob-label">Altura (cm)</label>
+                    <label className="ob-label" htmlFor="input-altura">Altura (cm)</label>
                     <input
                       id="input-altura"
                       type="number"
@@ -476,6 +479,7 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
                 </p>
                 <input
                   id="input-hora-acordou"
+                      aria-label="Hora em que a bebê acordou"
                   type="time"
                   value={dados.horaAcordouHoje}
                   onChange={(e) => atualizar('horaAcordouHoje', e.target.value)}

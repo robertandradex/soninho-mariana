@@ -24,7 +24,7 @@
 
   --text-primary: #f0f0ff;
   --text-secondary: rgba(240, 240, 255, 0.6);
-  --text-muted: rgba(240, 240, 255, 0.35);
+  --text-muted: rgba(240, 240, 255, 0.62);
 
   --radius-sm: 10px;
   --radius-md: 16px;
@@ -7240,3 +7240,58 @@ input {
   border-top: 1px solid rgba(255, 255, 255, 0.08); font-size: 0.76rem; color: rgba(255, 255, 255, 0.78);
 }
 .plano-aviso { margin: 0.45rem 0 0; font-size: 0.68rem; color: rgba(255, 255, 255, 0.45); }
+
+/* ================================================================
+   ACESSIBILIDADE + PÁGINAS LEGAIS (privacidade/termos)
+   ================================================================ */
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+
+.auth-consentimento {
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  font-size: 0.82rem; line-height: 1.45;
+  color: var(--text-secondary); cursor: pointer;
+  text-align: left; padding: 0.25rem 0.1rem;
+}
+.auth-consentimento input {
+  width: 20px; height: 20px; flex-shrink: 0; margin-top: 0.1rem;
+  accent-color: var(--purple-500); cursor: pointer;
+}
+.auth-consentimento a, .legal-card a { color: var(--purple-400); text-decoration: underline; }
+
+.auth-legal {
+  display: flex; justify-content: center; gap: 0.5rem;
+  margin-top: 1rem; font-size: 0.82rem; color: var(--text-muted);
+}
+.auth-legal a { color: var(--text-secondary); text-decoration: underline; padding: 0.35rem 0.2rem; }
+
+.legal-page {
+  position: fixed; inset: 0; overflow-y: auto;
+  background: var(--bg-primary); color: var(--text-primary);
+  padding: 1.25rem 1rem 3rem;
+  -webkit-overflow-scrolling: touch;
+}
+.legal-card { max-width: 640px; margin: 0 auto; }
+.legal-voltar {
+  display: inline-flex; align-items: center; gap: 0.4rem;
+  color: var(--text-secondary) !important; text-decoration: none !important;
+  font-size: 0.9rem; font-weight: 600; padding: 0.6rem 0.2rem; min-height: 44px;
+}
+.legal-card h1 { font-size: 1.55rem; line-height: 1.25; margin: 0.5rem 0 0.35rem; }
+.legal-atualizado { color: var(--text-muted); font-size: 0.85rem; margin-bottom: 1.5rem; }
+.legal-secao { margin-bottom: 1.4rem; }
+.legal-secao h2 { font-size: 1.05rem; margin-bottom: 0.45rem; }
+.legal-secao p, .legal-secao li {
+  color: var(--text-secondary); font-size: 0.95rem; line-height: 1.65;
+}
+.legal-secao p + p { margin-top: 0.6rem; }
+.legal-secao ul { padding-left: 1.2rem; display: grid; gap: 0.4rem; }
+.legal-secao strong { color: var(--text-primary); }
+.legal-nav {
+  display: flex; gap: 1.25rem; margin-top: 2rem; padding-top: 1.25rem;
+  border-top: 1px solid var(--border); font-size: 0.92rem;
+}
+.legal-nav a { padding: 0.5rem 0.1rem; min-height: 44px; display: inline-flex; align-items: center; }
