@@ -18,6 +18,12 @@ import { useAuth } from '../contexts/AuthContext'
 import type { TipoConsulta, RegistroConsulta } from '../types'
 import { salvarConsulta, excluirConsulta, TIPOS_CONSULTA_CONFIG } from '../lib/consultasService'
 import DocumentoViewerModal from './DocumentoViewerModal'
+import {
+  ACCEPT_UPLOAD,
+  FAIXAS,
+  validarArquivoUpload,
+  validarNumeroTexto,
+} from '../utils/validacao'
 
 interface ConsultaModalProps {
   onFechar: () => void
@@ -101,13 +107,15 @@ export default function ConsultaModal({ onFechar, onSalvo, consultaEdicao }: Con
     if (!file) return
 
     setErro(null)
-    if (file.size > 20 * 1024 * 1024) {
-      setErro('O arquivo é maior que o limite de 20MB.')
+    const validacao = validarArquivoUpload(file)
+    if (!validacao.ok) {
+      setErro(validacao.erro)
+      if (fileInputRef.current) fileInputRef.current.value = ''
       return
     }
 
     setArquivo(file)
-    if (file.type.startsWith('image/')) {
+    if (validacao.mimeCanonico.startsWith('image/')) {
       try {
         setPreviewUrl(URL.createObjectURL(file))
       } catch {
@@ -135,9 +143,17 @@ export default function ConsultaModal({ onFechar, onSalvo, consultaEdicao }: Con
       return
     }
 
-    const pesoNum = pesoStr ? parseFloat(pesoStr.replace(',', '.')) : null
-    const altNum = alturaStr ? parseFloat(alturaStr.replace(',', '.')) : null
-    const perimNum = perimetroStr ? parseFloat(perimetroStr.replace(',', '.')) : null
+    const vPeso = validarNumeroTexto(pesoStr, FAIXAS.pesoKg)
+    const vAlt = validarNumeroTexto(alturaStr, FAIXAS.alturaCm)
+    const vPerim = validarNumeroTexto(perimetroStr, FAIXAS.perimetroCefalicoCm)
+    const invalida = [vPeso, vAlt, vPerim].find((v) => !v.ok)
+    if (invalida && !invalida.ok) {
+      setErro(invalida.erro)
+      return
+    }
+    const pesoNum = vPeso.ok ? vPeso.valor : null
+    const altNum = vAlt.ok ? vAlt.valor : null
+    const perimNum = vPerim.ok ? vPerim.valor : null
 
     setSalvando(true)
     setErro(null)
@@ -558,7 +574,7 @@ export default function ConsultaModal({ onFechar, onSalvo, consultaEdicao }: Con
                 <input
                   ref={fileInputRef}
                   type="file"
-                  accept="image/*,.pdf,application/pdf"
+                  accept={ACCEPT_UPLOAD}
                   style={{ display: 'none' }}
                   onChange={handleSelecionarArquivo}
                 />

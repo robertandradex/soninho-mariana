@@ -7,6 +7,7 @@ import { useAuth } from '../contexts/AuthContext'
 import type { RegistroSono, RegistroAmamentacao, RegistroFralda, RegistroOrdenha } from '../types'
 import { X, Check, Trash2 } from 'lucide-react'
 import Icone, { type NomeIcone } from './Icone'
+import { FAIXAS, validarNumeroTexto } from '../utils/validacao'
 
 // -----------------------------------------------------------------------
 // Tipos suportados pelo modal
@@ -293,6 +294,34 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
   // Ação de Salvar / Registrar com fallback de colunas para garantir persistência 100%
   const salvar = async () => {
     if (!bebeAtivo || !user) return
+
+    // Volume/duração: > 0 e dentro de faixa sã, senão nada é gravado
+    // (antes, 0, negativo ou 99999 iam direto para o banco).
+    const ehAlimentacao =
+      (config.modo === 'criar' && config.categoria === 'alimentacao') ||
+      (config.modo === 'editar' && config.categoria === 'amamentacao')
+    const ehOrdenha =
+      (config.modo === 'criar' || config.modo === 'editar') &&
+      config.categoria === 'ordenha'
+    const vVolume = validarNumeroTexto(volumeMl, FAIXAS.volumeMl)
+    const vDuracao = validarNumeroTexto(duracaoMin, FAIXAS.duracaoMin)
+    const vOrdVolume = validarNumeroTexto(ordVolume, FAIXAS.volumeMl)
+    const vOrdDuracao = validarNumeroTexto(ordDuracao, FAIXAS.duracaoMin)
+    const checagens = [
+      ...(ehAlimentacao && tipoAlim === 'mamadeira' ? [vVolume] : []),
+      ...(ehAlimentacao && tipoAlim === 'peito' ? [vDuracao] : []),
+      ...(ehOrdenha ? [vOrdVolume, vOrdDuracao] : []),
+    ]
+    const invalida = checagens.find((c) => !c.ok)
+    if (invalida && !invalida.ok) {
+      alert(invalida.erro)
+      return
+    }
+    const volumeValidado = vVolume.ok ? vVolume.valor : null
+    const duracaoValidada = vDuracao.ok ? vDuracao.valor : null
+    const ordVolumeValidado = vOrdVolume.ok ? vOrdVolume.valor : null
+    const ordDuracaoValidada = vOrdDuracao.ok ? vOrdDuracao.valor : null
+
     setLoading(true)
 
     try {
@@ -393,7 +422,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
           }
           if (tipoAlim === 'peito') {
             payload.lado = lado
-            payload.duracao_min = duracaoMin ? Number(duracaoMin) : null
+            payload.duracao_min = duracaoValidada
           } else if (tipoAlim === 'solidos') {
             payload.volume_ml = null
             const notaSolidos = [
@@ -403,7 +432,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
             payload.origem = `solidos:${tipoSolidos}:${aceitacaoSolidos}${notaSolidos ? `:${notaSolidos}` : ''}`
             payload.duracao_min = aceitacaoSolidos === 'tudo' ? 4 : aceitacaoSolidos === 'boa_parte' ? 3 : aceitacaoSolidos === 'pouco' ? 2 : 1
           } else {
-            payload.volume_ml = volumeMl ? Number(volumeMl) : null
+            payload.volume_ml = volumeValidado
             payload.origem = origemMamadeira
           }
           const { error } = await supabase.from('amamentacao').insert(payload)
@@ -424,14 +453,14 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
         if (config.categoria === 'ordenha') {
           const payload: Record<string, unknown> = {
             bebe_id: bebeAtivo.id,
-            volume_ml: ordVolume ? Number(ordVolume) : null,
+            volume_ml: ordVolumeValidado,
             lado: ordLado,
             horario: parseDatetimeLocal(horario).toISOString(),
             registrado_por: user.id,
           }
           let { error } = await supabase.from('ordenha').insert({
             ...payload,
-            duracao_min: ordDuracao ? Number(ordDuracao) : null,
+            duracao_min: ordDuracaoValidada,
             observacao: observacao || null,
           })
           if (error && (error.code === '42703' || error.message?.includes('column'))) {
@@ -505,11 +534,11 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
           }
           if (tipoAlim === 'peito') {
             payload.lado = lado
-            payload.duracao_min = duracaoMin ? Number(duracaoMin) : null
+            payload.duracao_min = duracaoValidada
             payload.volume_ml = null
             payload.origem = null
           } else {
-            payload.volume_ml = volumeMl ? Number(volumeMl) : null
+            payload.volume_ml = volumeValidado
             payload.origem = origemMamadeira
             payload.lado = null
             payload.duracao_min = null
@@ -534,9 +563,9 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
           let { error } = await supabase
             .from('ordenha')
             .update({
-              volume_ml: ordVolume ? Number(ordVolume) : null,
+              volume_ml: ordVolumeValidado,
               lado: ordLado,
-              duracao_min: ordDuracao ? Number(ordDuracao) : null,
+              duracao_min: ordDuracaoValidada,
               horario: parseDatetimeLocal(horario).toISOString(),
               observacao: observacao || null,
             })
@@ -546,7 +575,7 @@ export default function RegistroModal({ config, onFechar, onSalvo }: RegistroMod
             const res = await supabase
               .from('ordenha')
               .update({
-                volume_ml: ordVolume ? Number(ordVolume) : null,
+                volume_ml: ordVolumeValidado,
                 lado: ordLado,
                 horario: parseDatetimeLocal(horario).toISOString(),
               })

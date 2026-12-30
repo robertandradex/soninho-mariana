@@ -22,6 +22,11 @@ import {
   salvarRegistroDocumento,
   formatarTamanhoBytes,
 } from '../lib/documentosService'
+import {
+  ACCEPT_UPLOAD,
+  ACCEPT_UPLOAD_IMAGEM,
+  validarArquivoUpload,
+} from '../utils/validacao'
 
 interface DocumentoModalProps {
   onFechar: () => void
@@ -103,18 +108,18 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
     console.log('Arquivo selecionado com sucesso:', file.name, file.type, file.size)
     setErro(null)
 
-    // Limite de 20MB
-    if (file.size > 20 * 1024 * 1024) {
-      setErro('O arquivo selecionado é maior que o limite de 20MB.')
+    // Allowlist PDF/JPEG/PNG/WEBP/HEIC até 20MB (sem SVG/HTML); o serviço
+    // confere de novo e valida a assinatura dos bytes antes de subir.
+    const validacao = validarArquivoUpload(file)
+    if (!validacao.ok) {
+      setErro(validacao.erro)
       return
     }
 
     setArquivo(file)
 
-    // Se for imagem, cria preview
-    const isImagem =
-      file.type.startsWith('image/') ||
-      /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(file.name)
+    // Se for imagem permitida, cria preview
+    const isImagem = validacao.mimeCanonico.startsWith('image/')
 
     if (isImagem) {
       try {
@@ -175,7 +180,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
 
     try {
       setEtapaEnvio('Enviando arquivo para o Supabase Storage...')
-      const { url, path } = await uploadArquivoDocumento(bebeAtivo.id, arquivo)
+      const { url, path, contentType } = await uploadArquivoDocumento(bebeAtivo.id, arquivo)
 
       setEtapaEnvio('Salvando registro no histórico...')
       const novoDoc = await salvarRegistroDocumento({
@@ -188,7 +193,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
         arquivo_url: url,
         arquivo_path: path,
         arquivo_nome: arquivo.name,
-        arquivo_tipo: arquivo.type || null,
+        arquivo_tipo: contentType,
         arquivo_tamanho: arquivo.size,
         registrado_por: user?.id || null,
       })
@@ -250,7 +255,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
           <input
             id="doc-input-file"
             type="file"
-            accept="image/*,application/pdf,.pdf,.jpg,.jpeg,.png,.webp,.heic"
+            accept={ACCEPT_UPLOAD}
             className="doc-native-hidden-input"
             onChange={handleInputChange}
             onClick={(e) => e.stopPropagation()}
@@ -258,7 +263,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
           <input
             id="doc-input-camera"
             type="file"
-            accept="image/*"
+            accept={ACCEPT_UPLOAD_IMAGEM}
             capture="environment"
             className="doc-native-hidden-input"
             onChange={handleInputChange}
@@ -273,7 +278,7 @@ export default function DocumentoModal({ onFechar, onSalvo }: DocumentoModalProp
                 <p className="doc-upload-prompt">
                   Anexe o arquivo PDF ou foto do documento
                 </p>
-                <span className="doc-upload-hint">PDF, JPG, PNG ou WEBP até 20MB</span>
+                <span className="doc-upload-hint">PDF, JPG, PNG, WEBP ou HEIC até 20MB</span>
 
                 <div className="doc-upload-buttons">
                   <label

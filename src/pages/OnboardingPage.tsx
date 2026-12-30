@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../contexts/AuthContext'
 import type { DadosOnboarding } from '../types'
+import { FAIXAS, validarNumeroTexto } from '../utils/validacao'
 import {
   Moon, Star, Baby, Heart, ChevronRight,
   ChevronLeft, Sun, Clock
@@ -81,6 +82,10 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
       if (!dados.nomeBebe || !dados.dataNascimento) {
         throw new Error('Nome e data de nascimento são obrigatórios.')
       }
+      const vPeso = validarNumeroTexto(dados.pesoKg, FAIXAS.pesoKg)
+      const vAlt = validarNumeroTexto(dados.alturaCm, FAIXAS.alturaCm)
+      if (!vPeso.ok) throw new Error(vPeso.erro)
+      if (!vAlt.ok) throw new Error(vAlt.erro)
 
       // 0. Garante que a linha em public.usuarios existe para este user
       const { error: erroUsuario } = await supabase
@@ -106,8 +111,8 @@ export default function OnboardingPage({ onConcluido }: OnboardingPageProps) {
             data_nascimento: dados.dataNascimento,
             genero: dados.genero || null,
             aleitamento: dados.aleitamento || null,
-            peso_kg: dados.pesoKg ? parseFloat(dados.pesoKg) : null,
-            altura_cm: dados.alturaCm ? parseFloat(dados.alturaCm) : null,
+            peso_kg: vPeso.valor,
+            altura_cm: vAlt.valor,
             primeiro_filho: dados.primeiroFilho ?? false,
           })
 

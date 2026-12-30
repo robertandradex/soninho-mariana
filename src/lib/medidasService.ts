@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import type { Bebe } from '../types'
+import { FAIXAS, garantirNumeroValido } from '../utils/validacao'
 
 export interface RegistroMedida {
   id: string
@@ -82,6 +83,17 @@ export async function salvarMedida(
   dados: Omit<RegistroMedida, 'id'> & { id?: string },
   userId?: string
 ): Promise<RegistroMedida> {
+  // Rejeita antes de gravar local ou no Supabase (a UI já valida; isto é a
+  // segunda trava para qualquer outro chamador).
+  dados = {
+    ...dados,
+    peso_kg: garantirNumeroValido(dados.peso_kg, FAIXAS.pesoKg),
+    altura_cm: garantirNumeroValido(dados.altura_cm, FAIXAS.alturaCm),
+    perimetro_cefalico_cm: garantirNumeroValido(
+      dados.perimetro_cefalico_cm,
+      FAIXAS.perimetroCefalicoCm
+    ),
+  }
   const ehNascimento = dados.id === 'medida-nascimento'
   const id = (dados.id && isUuid(dados.id))
     ? dados.id

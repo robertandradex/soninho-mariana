@@ -15,6 +15,18 @@
 
 ---
 
+## Versão 2.1.2 — validações no cliente (item 5, 29/12/2026)
+
+Ganhos seguros só no cliente, sem mexer no banco: volume, duração, peso,
+altura e perímetro cefálico só gravam acima de zero e dentro de faixas sãs
+(UI e camada de serviço; fora da faixa é recusado com mensagem, nunca
+truncado em silêncio). `arquivo_url` só vira link/imagem/iframe/download/
+compartilhamento se for https no host do próprio Supabase. Upload aceita
+só PDF, JPEG, PNG, WEBP ou HEIC até 20MB, com assinatura dos bytes conferida
+e tipo/extensão canônicos gravados (SVG/HTML não sobe nem renomeado).
+Constraints, RLS e limites do bucket no Supabase continuam sendo a trava
+definitiva e precisam de conferência em produção.
+
 ## Versão 2.1.1 — tempos em destaque (29/12/2026)
 
 Os três tempos que os responsáveis olham direto ficam juntos e grandes no

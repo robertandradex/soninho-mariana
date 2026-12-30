@@ -3,6 +3,7 @@ import type { RegistroConsulta, TipoConsulta } from '../types'
 export type { RegistroConsulta, TipoConsulta }
 import { uploadArquivoDocumento, salvarRegistroDocumento } from './documentosService'
 import { salvarMedida } from './medidasService'
+import { FAIXAS, garantirNumeroValido, urlDocumentoSegura } from '../utils/validacao'
 
 const STORAGE_PREFIX = 'mariana_consultas_'
 
@@ -104,6 +105,22 @@ export interface SalvarConsultaParams {
 }
 
 export async function salvarConsulta(params: SalvarConsultaParams): Promise<RegistroConsulta> {
+  // Segunda trava (a UI já valida): medidas fora da faixa e URL de anexo
+  // fora do host do Supabase não são gravadas, nem local nem no banco.
+  params = {
+    ...params,
+    peso_kg: garantirNumeroValido(params.peso_kg, FAIXAS.pesoKg),
+    altura_cm: garantirNumeroValido(params.altura_cm, FAIXAS.alturaCm),
+    perimetro_cefalico_cm: garantirNumeroValido(
+      params.perimetro_cefalico_cm,
+      FAIXAS.perimetroCefalicoCm
+    ),
+  }
+  if (params.documento_url && !urlDocumentoSegura(params.documento_url)) {
+    throw new Error(
+      'O anexo atual tem uma URL fora do armazenamento esperado. Remova o anexo e anexe o arquivo de novo.'
+    )
+  }
   const isUuid = (str?: string) =>
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(str || '')
 
@@ -122,7 +139,7 @@ export async function salvarConsulta(params: SalvarConsultaParams): Promise<Regi
       const uploadRes = await uploadArquivoDocumento(params.bebe_id, params.arquivo)
       docUrl = uploadRes.url
       docNome = params.arquivo.name
-      docTipo = params.arquivo.type || 'application/octet-stream'
+      docTipo = uploadRes.contentType
 
       // Salva também na tabela documentos para ficar acessível na aba de Documentos
       try {

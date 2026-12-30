@@ -5,6 +5,7 @@ import { useBebe } from '../contexts/BebeContext'
 import { useAuth } from '../contexts/AuthContext'
 import { salvarMedida, excluirMedida } from '../lib/medidasService'
 import type { RegistroMedida } from '../lib/medidasService'
+import { FAIXAS, validarNumeroTexto } from '../utils/validacao'
 
 interface MedidaModalProps {
   onFechar: () => void
@@ -44,9 +45,17 @@ export default function MedidaModal({ onFechar, onSalvo, medidaEdicao }: MedidaM
   const handleSalvar = async () => {
     if (!bebeAtivo) return
 
-    const pesoNum = pesoStr ? parseFloat(pesoStr.replace(',', '.')) : null
-    const altNum = alturaStr ? parseFloat(alturaStr.replace(',', '.')) : null
-    const perimNum = perimetroStr ? parseFloat(perimetroStr.replace(',', '.')) : null
+    const vPeso = validarNumeroTexto(pesoStr, FAIXAS.pesoKg)
+    const vAlt = validarNumeroTexto(alturaStr, FAIXAS.alturaCm)
+    const vPerim = validarNumeroTexto(perimetroStr, FAIXAS.perimetroCefalicoCm)
+    const invalida = [vPeso, vAlt, vPerim].find((v) => !v.ok)
+    if (invalida && !invalida.ok) {
+      alert(invalida.erro)
+      return
+    }
+    const pesoNum = vPeso.ok ? vPeso.valor : null
+    const altNum = vAlt.ok ? vAlt.valor : null
+    const perimNum = vPerim.ok ? vPerim.valor : null
 
     if (!pesoNum && !altNum) {
       alert('Informe ao menos o peso ou a altura.')
@@ -72,9 +81,9 @@ export default function MedidaModal({ onFechar, onSalvo, medidaEdicao }: MedidaM
         onSalvo()
         onFechar()
       }, 500)
-    } catch (err) {
+    } catch (err: any) {
       console.error('Erro ao salvar medida:', err)
-      alert('Erro ao salvar medida.')
+      alert(err?.message || 'Erro ao salvar medida.')
     } finally {
       setSalvando(false)
     }

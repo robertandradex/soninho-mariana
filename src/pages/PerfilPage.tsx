@@ -15,6 +15,7 @@ import {
 } from '../lib/exportService'
 import { buscarMedidas } from '../lib/medidasService'
 import type { RegistroMedida } from '../lib/medidasService'
+import { FAIXAS, validarNumeroTexto } from '../utils/validacao'
 import {
   LogOut, Copy, Check, User, Pencil, X, Save,
   Share2, ChevronRight, Scale, Ruler, Heart, Bell,
@@ -113,9 +114,16 @@ export default function PerfilPage() {
 
   const salvarBebe = async () => {
     if (!bebeAtivo || !bebeNome.trim()) return
+    const vPeso = validarNumeroTexto(bebePeso, FAIXAS.pesoKg)
+    const vAlt = validarNumeroTexto(bebeAltura, FAIXAS.alturaCm)
+    const invalida = [vPeso, vAlt].find((v) => !v.ok)
+    if (invalida && !invalida.ok) {
+      alert(invalida.erro)
+      return
+    }
+    const pesoNum = vPeso.ok ? vPeso.valor : null
+    const altNum = vAlt.ok ? vAlt.valor : null
     setSalvandoBebe(true)
-    const pesoNum = bebePeso ? parseFloat(bebePeso) : null
-    const altNum = bebeAltura ? parseFloat(bebeAltura) : null
 
     await supabase.from('bebes').update({
       nome: bebeNome.trim(),

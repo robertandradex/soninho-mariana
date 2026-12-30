@@ -8,6 +8,7 @@ import {
   formatarTamanhoBytes,
   baixarArquivoDocumento,
 } from '../lib/documentosService'
+import { urlDocumentoSegura } from '../utils/validacao'
 
 interface DocumentoViewerModalProps {
   documento: DocumentoBebe | null
@@ -23,15 +24,17 @@ export default function DocumentoViewerModal({
 
   if (!documento) return null
 
+  // Só https no host do próprio Supabase pode virar href/src/iframe/share.
+  // URL plantada (javascript:, data:, host de terceiros) não abre: o viewer
+  // mostra o bloqueio em vez de renderizar o link.
+  const urlSegura = urlDocumentoSegura(documento.arquivo_url)
+
   const isPdf =
     documento.arquivo_tipo?.includes('pdf') ||
     documento.arquivo_nome.toLowerCase().endsWith('.pdf') ||
-    documento.arquivo_url.toLowerCase().includes('.pdf')
+    (urlSegura?.toLowerCase().includes('.pdf') ?? false)
 
-  const isImagem =
-    documento.arquivo_tipo?.startsWith('image/') ||
-    /\.(jpg|jpeg|png|webp|gif|heic)$/i.test(documento.arquivo_nome) ||
-    !isPdf
+  const isImagem = !isPdf
 
   const cat = CATEGORIAS_CONFIG[documento.categoria] || CATEGORIAS_CONFIG.outro
 
@@ -49,18 +52,22 @@ export default function DocumentoViewerModal({
   }
 
   const handleCompartilhar = async () => {
+    if (!urlSegura) {
+      alert('Este documento tem um link fora do armazenamento esperado e não pode ser compartilhado.')
+      return
+    }
     if (navigator.share) {
       try {
         await navigator.share({
           title: documento.titulo,
           text: `Documento de saúde Mariana: ${documento.titulo}`,
-          url: documento.arquivo_url,
+          url: urlSegura,
         })
       } catch (err) {
         // Usuário cancelou o compartilhamento
       }
     } else {
-      navigator.clipboard.writeText(documento.arquivo_url)
+      navigator.clipboard.writeText(urlSegura)
       alert('Link do documento copiado para a área de transferência!')
     }
   }
@@ -134,16 +141,18 @@ export default function DocumentoViewerModal({
                   <Download size={18} />
                 )}
               </button>
-              <a
-                href={documento.arquivo_url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="doc-icon-btn"
-                title="Abrir original"
-                aria-label="Abrir em nova aba"
-              >
-                <ExternalLink size={18} />
-              </a>
+              {urlSegura && (
+                <a
+                  href={urlSegura}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="doc-icon-btn"
+                  title="Abrir original"
+                  aria-label="Abrir em nova aba"
+                >
+                  <ExternalLink size={18} />
+                </a>
+              )}
               <button
                 className="doc-icon-btn doc-close-btn"
                 onClick={onFechar}
@@ -156,7 +165,17 @@ export default function DocumentoViewerModal({
 
           {/* Visualizador da Mídia */}
           <div className="doc-viewer-body">
-            {isImagem && (
+            {!urlSegura && (
+              <div className="doc-media-loading">
+                <FileText size={36} color="#f87171" />
+                <span>
+                  Link do documento fora do armazenamento esperado. Por
+                  segurança, ele não será aberto aqui.
+                </span>
+              </div>
+            )}
+
+            {urlSegura && isImagem && (
               <div className="doc-image-wrapper">
                 {carregandoMidia && (
                   <div className="doc-media-loading">
@@ -165,7 +184,7 @@ export default function DocumentoViewerModal({
                   </div>
                 )}
                 <img
-                  src={documento.arquivo_url}
+                  src={urlSegura}
                   alt={documento.titulo}
                   className="doc-image-content"
                   onLoad={() => setCarregandoMidia(false)}
@@ -174,11 +193,12 @@ export default function DocumentoViewerModal({
               </div>
             )}
 
-            {isPdf && (
+            {urlSegura && isPdf && (
               <div className="doc-pdf-wrapper">
                 <iframe
-                  src={`${documento.arquivo_url}#toolbar=0`}
+                  src={`${urlSegura}#toolbar=0`}
                   title={documento.titulo}
+                  referrerPolicy="no-referrer"
                   className="doc-pdf-iframe"
                   onLoad={() => setCarregandoMidia(false)}
                 />
@@ -186,7 +206,7 @@ export default function DocumentoViewerModal({
                   <FileText size={18} color="#ef4444" />
                   <span>{documento.arquivo_nome}</span>
                   <a
-                    href={documento.arquivo_url}
+                    href={urlSegura}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="doc-pdf-open-link"

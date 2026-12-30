@@ -22,6 +22,7 @@ import {
   formatarTamanhoBytes,
 } from '../lib/documentosService'
 import DocumentoModal from './DocumentoModal'
+import { urlDocumentoSegura } from '../utils/validacao'
 import DocumentoViewerModal from './DocumentoViewerModal'
 
 export default function DocumentosTab() {
@@ -226,10 +227,11 @@ export default function DocumentosTab() {
         <div className="doc-cards-list">
           {documentosFiltrados.map((doc) => {
             const cat = CATEGORIAS_CONFIG[doc.categoria] || CATEGORIAS_CONFIG.outro
+            const urlSegura = urlDocumentoSegura(doc.arquivo_url)
             const isPdf =
               doc.arquivo_tipo?.includes('pdf') ||
               doc.arquivo_nome.toLowerCase().endsWith('.pdf') ||
-              doc.arquivo_url.toLowerCase().includes('.pdf')
+              (urlSegura?.toLowerCase().includes('.pdf') ?? false)
 
             return (
               <motion.div
@@ -247,9 +249,9 @@ export default function DocumentosTab() {
                   onClick={() => setDocumentoVisualizando(doc)}
                   title="Clique para visualizar"
                 >
-                  {!isPdf ? (
+                  {!isPdf && urlSegura ? (
                     <img
-                      src={doc.arquivo_url}
+                      src={urlSegura}
                       alt={doc.titulo}
                       className="doc-card-thumb-img"
                       loading="lazy"

@@ -1,5 +1,10 @@
 import { supabase } from './supabase'
 import type { DocumentoBebe, CategoriaDocumento } from '../types'
+import {
+  urlDocumentoSegura,
+  validarArquivoUpload,
+  validarAssinaturaArquivo,
+} from '../utils/validacao'
 
 export const BUCKET_DOCUMENTOS = 'documentos'
 const CACHE_PREFIX = 'mariana_docs_cache_'
@@ -94,24 +99,30 @@ export async function buscarDocumentos(bebeId: string): Promise<DocumentoBebe[]>
 export async function uploadArquivoDocumento(
   bebeId: string,
   arquivo: File
-): Promise<{ url: string; path: string }> {
-  const nomeLimpo = sanitizarNomeArquivo(arquivo.name || 'documento')
+): Promise<{ url: string; path: string; contentType: string }> {
+  // Allowlist fechada (PDF/JPEG/PNG/WEBP/HEIC, até 20MB) + assinatura dos
+  // bytes: SVG/HTML não sobe nem renomeado, e o objeto gravado ganha sempre
+  // a extensão e o Content-Type canônicos, nunca os declarados pelo arquivo.
+  const validacao = validarArquivoUpload(arquivo)
+  if (!validacao.ok) throw new Error(validacao.erro)
+  if (!(await validarAssinaturaArquivo(arquivo, validacao.mimeCanonico))) {
+    throw new Error(
+      'O conteúdo do arquivo não corresponde ao tipo dele. Envie PDF, JPG, PNG, WEBP ou HEIC válido.'
+    )
+  }
+
+  const nomeBase = sanitizarNomeArquivo(arquivo.name || 'documento').replace(
+    /\.[a-z0-9]+$/i,
+    ''
+  )
+  const nomeLimpo = `${nomeBase || 'documento'}.${validacao.extensaoCanonica}`
   const timestamp = Date.now()
   const path = `${bebeId}/${timestamp}_${nomeLimpo}`
-
-  let contentType = arquivo.type
-  if (!contentType || contentType === 'image/jpg') {
-    if (/\.jpe?g$/i.test(arquivo.name)) contentType = 'image/jpeg'
-    else if (/\.png$/i.test(arquivo.name)) contentType = 'image/png'
-    else if (/\.webp$/i.test(arquivo.name)) contentType = 'image/webp'
-    else if (/\.pdf$/i.test(arquivo.name)) contentType = 'application/pdf'
-    else contentType = arquivo.type || 'application/octet-stream'
-  }
 
   const { error: uploadError } = await supabase.storage
     .from(BUCKET_DOCUMENTOS)
     .upload(path, arquivo, {
-      contentType,
+      contentType: validacao.mimeCanonico,
       cacheControl: '3600',
       upsert: false,
     })
@@ -129,6 +140,7 @@ export async function uploadArquivoDocumento(
   return {
     url: data.publicUrl,
     path,
+    contentType: validacao.mimeCanonico,
   }
 }
 
@@ -138,6 +150,9 @@ export async function uploadArquivoDocumento(
 export async function salvarRegistroDocumento(
   dados: Omit<DocumentoBebe, 'id' | 'criado_em'>
 ): Promise<DocumentoBebe> {
+  if (!urlDocumentoSegura(dados.arquivo_url)) {
+    throw new Error('URL do documento fora do armazenamento esperado; registro não salvo.')
+  }
   const { data, error } = await supabase
     .from('documentos')
     .insert([dados])
@@ -156,6 +171,7 @@ export async function salvarRegistroDocumento(
  * Extrai o caminho do arquivo dentro do bucket a partir de uma URL pública do Supabase Storage
  */
 function extrairPathDoStorage(url: string): string | null {
+  if (!urlDocumentoSegura(url)) return null
   try {
     const parsed = new URL(url)
     const marker = `/storage/v1/object/public/${BUCKET_DOCUMENTOS}/`
@@ -209,10 +225,11 @@ export async function baixarArquivoDocumento(
     }
   }
 
-  // 2. Fallback via fetch direto na URL
-  if (!blob && doc.arquivo_url) {
+  // 2. Fallback via fetch direto na URL (só https no host do Supabase)
+  const urlSegura = urlDocumentoSegura(doc.arquivo_url)
+  if (!blob && urlSegura) {
     try {
-      const response = await fetch(doc.arquivo_url)
+      const response = await fetch(urlSegura)
       if (response.ok) {
         blob = await response.blob()
       }
@@ -240,8 +257,8 @@ export async function baixarArquivoDocumento(
   }
 
   // 3. Último recurso: parâmetro ?download= do Supabase Storage (força Content-Disposition: attachment)
-  if (doc.arquivo_url) {
-    const downloadUrl = new URL(doc.arquivo_url)
+  if (urlSegura) {
+    const downloadUrl = new URL(urlSegura)
     downloadUrl.searchParams.set('download', nomeFinal)
     const link = document.createElement('a')
     link.href = downloadUrl.toString()
