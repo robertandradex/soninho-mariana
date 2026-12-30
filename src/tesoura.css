@@ -276,3 +276,16 @@ button { touch-action: manipulation; }
 }
 /* Mesmo defeito no botão de tentar de novo: fundo claro pedia texto escuro */
 .rm-btn-tentar { background: var(--rm-texto); color: #15132b; }
+
+/* Item 3 (29/12): pulsar pra confirmar + elástico no fim da lista.
+   Uso frequente continua abrindo na hora; madrugada sem exagero. */
+.sleep-button-toast, .rm-toast { animation: rm-pulso-confirma 0.28s ease; }
+@keyframes rm-pulso-confirma {
+  0% { transform: scale(0.97); }
+  55% { transform: scale(1.025); }
+  100% { transform: scale(1); }
+}
+html, body { overscroll-behavior-y: auto; }
+@media (prefers-reduced-motion: reduce) {
+  .sleep-button-toast, .rm-toast { animation: none; }
+}
