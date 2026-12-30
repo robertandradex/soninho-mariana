@@ -48,7 +48,8 @@ export default async function handler(req, res) {
   const url = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL
   if (!url) return res.status(500).json({ erro: 'sem POSTGRES_URL nas envs' })
 
-  const client = new pg.Client({ connectionString: url, ssl: { rejectUnauthorized: false } })
+  const limpa = url.replace(/([?&])sslmode=[^&]*/g, '$1').replace(/[?&]$/, '')
+  const client = new pg.Client({ connectionString: limpa, ssl: { rejectUnauthorized: false } })
   try {
     await client.connect()
     if (modo === 'inspect') {
